@@ -61,7 +61,8 @@ function BecomeASellerForm() {
   // An access code from the emailed link (?code=) or typed in; when present it is applied instead of paying.
   const [accessCode, setAccessCode] = useState(searchParams.get('code') ?? '');
   const wantsCode = searchParams.get('redeem') === '1';
-  const usingCode = accessCode.trim() !== '';
+  // The iOS app does not take access codes (App Store rule 3.1.1); a code in the link is ignored there.
+  const usingCode = !iosApp && accessCode.trim() !== '';
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   // Signed up, waiting for the emailed link; it brings them back here, signed in, with the same plan chosen.
@@ -354,10 +355,12 @@ function BecomeASellerForm() {
             </div>
           </div>
 
-          <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-6">
-            <h2 className="text-xs font-bold text-slate-500 uppercase tracking-wide mb-5">{t('Access Code')}</h2>
-            <AccessCodeField value={accessCode} onChange={setAccessCode} autoFocus={wantsCode} />
-          </div>
+          {!iosApp && (
+            <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-6">
+              <h2 className="text-xs font-bold text-slate-500 uppercase tracking-wide mb-5">{t('Access Code')}</h2>
+              <AccessCodeField value={accessCode} onChange={setAccessCode} autoFocus={wantsCode} />
+            </div>
+          )}
 
           <div className="flex items-start gap-3">
             <input

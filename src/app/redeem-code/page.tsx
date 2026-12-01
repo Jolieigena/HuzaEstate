@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import RedeemAccessCode from "@/components/postingPlans/RedeemAccessCode";
 import { useAuth } from "@/lib/auth-context";
+import { useIsNativeIosApp } from "@/lib/nativeApp";
 
 /** Where the "Use my access code" button in the access-code email lands. Someone already signed in sees the code
  *  filled in and applies it; someone signed out is sent to sign in (and back here) or to create an account. */
@@ -14,9 +15,25 @@ function RedeemCode() {
   const plan = params.get("plan");
   const { isAuthReady, isLoggedIn, account, logout } = useAuth();
   const [applied, setApplied] = useState(false);
+  const iosApp = useIsNativeIosApp();
 
   const here = `/redeem-code?code=${encodeURIComponent(code)}${plan ? `&plan=${encodeURIComponent(plan)}` : ""}`;
   const signupHref = `/become-a-seller?code=${encodeURIComponent(code)}${plan ? `&plan=${encodeURIComponent(plan)}` : ""}`;
+
+  // Access codes cannot be redeemed in the iOS app (App Store rule 3.1.1).
+  if (iosApp) {
+    return (
+      <main className="mx-auto max-w-lg px-4 py-14 sm:px-6">
+        <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+          <h1 className="text-2xl font-black tracking-tight text-slate-900">Access codes</h1>
+          <p className="mt-4 text-sm text-slate-500">Access codes are not available in the app.</p>
+          <Link href="/properties" className="mt-6 flex min-h-11 w-full items-center justify-center rounded-xl bg-slate-900 px-4 text-sm font-bold text-white shadow-lg transition-colors hover:bg-[#2ec440]">
+            Browse properties
+          </Link>
+        </div>
+      </main>
+    );
+  }
 
   return (
     <main className="mx-auto max-w-lg px-4 py-14 sm:px-6">
