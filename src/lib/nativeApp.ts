@@ -15,9 +15,9 @@ export function useIsNativeApp(): boolean {
   );
 }
 
-/** Google sign-in in the iOS app, through a Safari sign-in sheet (/app-signin). Off until Sign in with Apple is ready: Apple requires
- *  it whenever an app offers Google sign-in (guideline 4.8). Turn on here once the backend has POST /auth/apple. */
-export const IOS_GOOGLE_SIGNIN_ENABLED = false;
+/** Google and Apple sign-in in the iOS app. Google runs through a Safari sign-in sheet (/app-signin); Apple through Apple's own
+ *  Sign in with Apple, which App Store guideline 4.8 requires next to Google. Only iOS builds that can do both show them. */
+export const IOS_GOOGLE_SIGNIN_ENABLED = true;
 
 /** True inside an iOS app build that can open the Safari sign-in sheet (it adds "HuzaEstateWebAuth/1" to its user agent), when the
  *  switch above is on. Older iOS builds never show the button, since they could not act on it. */
@@ -28,6 +28,19 @@ export function useIosWebGoogleSignIn(): boolean {
       IOS_GOOGLE_SIGNIN_ENABLED &&
       typeof navigator !== "undefined" &&
       navigator.userAgent.includes("HuzaEstateWebAuth/1") &&
+      !/Android/i.test(navigator.userAgent),
+    () => false,
+  );
+}
+
+/** True inside an iOS app build that has Sign in with Apple (it adds "HuzaEstateAppleAuth/1" to its user agent), when switched on. */
+export function useIosAppleSignIn(): boolean {
+  return useSyncExternalStore(
+    subscribe,
+    () =>
+      IOS_GOOGLE_SIGNIN_ENABLED &&
+      typeof navigator !== "undefined" &&
+      navigator.userAgent.includes("HuzaEstateAppleAuth/1") &&
       !/Android/i.test(navigator.userAgent),
     () => false,
   );

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useAuth, type Account } from "@/lib/auth-context";
-import { useIsNativeApp, useIsNativeIosApp, useIosWebGoogleSignIn } from "@/lib/nativeApp";
+import { useIsNativeApp, useIsNativeIosApp, useIosAppleSignIn, useIosWebGoogleSignIn } from "@/lib/nativeApp";
 import { useLanguage } from "@/lib/i18n/language";
 
 interface GoogleIdentity {
@@ -103,7 +103,10 @@ export default function GoogleAuthButton({ text = "signin_with", allowCreate = f
   const { loginWithGoogle } = useAuth();
   const isNativeApp = useIsNativeApp();
   const isIosApp = useIsNativeIosApp();
-  const iosWebGoogle = useIosWebGoogleSignIn();
+  // Google is offered in the iOS app only together with Sign in with Apple (App Store guideline 4.8).
+  const iosWebGoogleBuild = useIosWebGoogleSignIn();
+  const iosAppleBuild = useIosAppleSignIn();
+  const iosWebGoogle = iosWebGoogleBuild && iosAppleBuild;
   const wrapperRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLDivElement>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);

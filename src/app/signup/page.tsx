@@ -11,6 +11,7 @@ import PasswordInput from '@/components/shared/PasswordInput';
 import PasswordChecklist from '@/components/shared/PasswordChecklist';
 import { PASSWORD_MIN_LENGTH, passwordIsAcceptable } from '@/lib/passwordRules';
 import GoogleAuthButton from '@/components/auth/GoogleAuthButton';
+import AppleAuthButton from '@/components/auth/AppleAuthButton';
 import CheckYourEmail from '@/components/auth/CheckYourEmail';
 import PhoneInput from '@/components/shared/PhoneInput';
 import { useLanguage } from '@/lib/i18n/language';
@@ -153,6 +154,15 @@ function SignupForm() {
             </button>
 
       </form>
+
+      <AppleAuthButton
+        text="signup_with"
+        allowCreate
+        country={detectedCountry?.name}
+        beforeSubmit={() => (termsAccepted ? null : t('Please accept the Terms of Service and Privacy Policy to sign up with Apple.'))}
+        onError={setError}
+        onSuccess={(account) => router.push(accountDestination(account, redirectParam))}
+      />
 
       <GoogleAuthButton
         text="signup_with"

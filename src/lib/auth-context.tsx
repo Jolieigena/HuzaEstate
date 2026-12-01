@@ -90,6 +90,13 @@ export interface SignupInput {
 /** Google sign-in outcome; noAccount means no account exists for that Google identity and none was created. */
 export type GoogleAuthResult = AuthResult | { ok: false; error: string; noAccount: true };
 
+/** What the iOS app's Sign in with Apple returns to the page. */
+export interface AppleCredential {
+  identityToken: string;
+  fullName?: string;
+  email?: string;
+}
+
 export type AuthResult = { ok: true; account: Account; token: string } | { ok: false; error: string; reason?: string };
 /** A new email+password account has no session yet: its holder must open the link emailed to them first. */
 export type SignupResult = AuthResult | { ok: true; confirmEmail: true; email: string; emailSent: boolean };
@@ -134,6 +141,8 @@ interface AuthContextValue {
   loginWithCredentials: (email: string, password: string, rememberMe?: boolean) => Promise<AuthResult>;
   /** Signs in with a Google ID token. A new Google identity gets a customer account only when termsAccepted is true (sign-up page). */
   loginWithGoogle: (idToken: string, options?: { termsAccepted?: boolean; country?: string }) => Promise<GoogleAuthResult>;
+  /** Sign in with Apple (iOS app): Apple's identity token, plus the name and email Apple gives only the first time. */
+  loginWithApple: (credential: AppleCredential, options?: { termsAccepted?: boolean; country?: string }) => Promise<GoogleAuthResult>;
   /** Signs in with the code WhatsApp sent to a verified number (see WhatsappApi.requestCode). */
   loginWithWhatsapp: (phone: string, code: string) => Promise<AuthResult>;
   logout: () => void;
@@ -367,6 +376,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   };
 
+  const loginWithApple = async (credential: AppleCredential, options: { termsAccepted?: boolean; country?: string } = {}): Promise<GoogleAuthResult> => {
+    try {
+      const res = await fetch(`${API_URL}/auth/apple`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-huza-client": "web" },
+        body: JSON.stringify({
+          identityToken: credential.identityToken,
+          fullName: credential.fullName || undefined,
+          email: credential.email || undefined,
+          ...(options.termsAccepted ? { allowCreate: true, termsAccepted: true, country: options.country } : {}),
+        }),
+      });
+      if (!res.ok) {
+        const data = await res.clone().json().catch(() => null);
+        if (res.status === 404 && data?.reason === "no_account") return { ok: false, error: data.message, noAccount: true };
+        return { ok: false, error: await parseErrorMessage(res) };
+      }
+      const data = await res.json();
+      const nextAccount = data.account as Account;
+      applySession(data.token as string, nextAccount);
+      return { ok: true, account: nextAccount, token: data.token as string };
+    } catch {
+      return { ok: false, error: "Could not reach the server. Please try again." };
+    }
+  };
+
   const endOnServer = (sessionToken: string | null) => {
     if (!sessionToken) return;
     // Best-effort: clears the httpOnly cookie server-side too. The token itself is
@@ -508,7 +543,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ isLoggedIn, signup, loginWithCredentials, loginWithGoogle, loginWithWhatsapp, logout, isApprovedSeller, refreshAccount, adoptSession, isAuthReady, account, activeRole, switchRole, token, changePassword, createUser, updateMyCountry, updateMyCompany }}>
+    <AuthContext.Provider value={{ isLoggedIn, signup, loginWithCredentials, loginWithGoogle, loginWithApple, loginWithWhatsapp, logout, isApprovedSeller, refreshAccount, adoptSession, isAuthReady, account, activeRole, switchRole, token, changePassword, createUser, updateMyCountry, updateMyCompany }}>
       {children}
     </AuthContext.Provider>
   );
