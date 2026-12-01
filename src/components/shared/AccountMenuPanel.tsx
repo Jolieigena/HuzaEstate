@@ -132,6 +132,9 @@ export default function AccountMenuPanel({ onNavigate }: { onNavigate: () => voi
         <Link href="/change-password" onClick={onNavigate} className={itemClass}>
           {t("Change password")}
         </Link>
+        <Link href="/delete-account#request" onClick={onNavigate} className={itemClass}>
+          {t("Delete account")}
+        </Link>
         <button
           type="button"
           onClick={() => {

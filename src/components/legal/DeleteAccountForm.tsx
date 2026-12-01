@@ -3,6 +3,7 @@
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Select from "@/components/shared/Select";
+import { useAuth } from "@/lib/auth-context";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8081/api/access-service";
 const REASONS: { value: string; label: string }[] = [
@@ -57,7 +58,11 @@ function Confirm({ token }: { token: string }) {
 }
 
 function Request() {
-  const [email, setEmail] = useState("");
+  const { account } = useAuth();
+  // Signed in, the account's own address is filled in (also when the account finishes loading after the form appears),
+  // until the person types something else.
+  const [typedEmail, setTypedEmail] = useState<string | null>(null);
+  const email = typedEmail ?? account?.email ?? "";
   const [reason, setReason] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -80,11 +85,11 @@ function Request() {
   }
 
   return (
-    <form onSubmit={submit} className="space-y-4">
+    <form id="request" onSubmit={submit} className="space-y-4 scroll-mt-24">
       {error && <Panel tone="error">{error}</Panel>}
       <label className="block text-sm font-bold text-slate-700">
         Email address of your account
-        <input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} className={`${inputClass} mt-2 font-normal`} />
+        <input type="email" required autoComplete="email" value={email} onChange={(e) => setTypedEmail(e.target.value)} className={`${inputClass} mt-2 font-normal`} />
       </label>
       <label className="block text-sm font-bold text-slate-700">
         Reason

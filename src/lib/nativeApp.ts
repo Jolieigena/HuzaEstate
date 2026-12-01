@@ -15,11 +15,13 @@ export function useIsNativeApp(): boolean {
   );
 }
 
-/** True inside the HuzaEstate iPhone app. Google sign-in is not offered there (it is set up for Android only). */
+/** True inside the HuzaEstate iOS app, on an iPhone or an iPad. The app exists only for iOS and Android, so "the app, but not
+ *  Android" is iOS. (On an iPad the app's web view reports a Mac user agent, so looking for "iPhone" or "iPad" is not enough.)
+ *  Google sign-in, plans and promotions are not offered there. */
 export function useIsNativeIosApp(): boolean {
   return useSyncExternalStore(
     subscribe,
-    () => typeof navigator !== "undefined" && navigator.userAgent.includes("HuzaEstateApp") && /iPhone|iPad|iPod/.test(navigator.userAgent),
+    () => typeof navigator !== "undefined" && navigator.userAgent.includes("HuzaEstateApp") && !/Android/i.test(navigator.userAgent),
     () => false,
   );
 }
