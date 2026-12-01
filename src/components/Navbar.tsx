@@ -13,7 +13,6 @@ import { useDismiss } from "@/lib/useDismiss";
 import AccountMenuPanel from "@/components/shared/AccountMenuPanel";
 import { useLanguage } from "@/lib/i18n/language";
 import LanguagePicker from "./LanguagePicker";
-import { useIsNativeApp } from "@/lib/nativeApp";
 
 export default function Navbar() {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -22,7 +21,6 @@ export default function Navbar() {
   const { isLoggedIn, account } = useAuth();
   const { t } = useLanguage();
   const photoUrl = useMyProfilePhoto();
-  const isNativeApp = useIsNativeApp();
 
   // While the phone menu is open the page behind it stays still (the menu scrolls inside itself, below), and the menu closes if the
   // window is widened to where it is no longer shown.
@@ -56,15 +54,6 @@ export default function Navbar() {
       {/* Right Actions */}
       <div className="flex items-center gap-1.5 min-[400px]:gap-2 sm:gap-3">
         <CartButton />
-        {/* Not in the mobile apps (iOS and Android): there, posting is reached from the menu and the owner dashboard. */}
-        {!isNativeApp && (
-          <Link
-            href="/post-property"
-            className="sm:hidden inline-flex items-center bg-slate-900 hover:bg-[#2ec440] text-white font-semibold text-xs min-[420px]:text-sm px-3 min-[420px]:px-4 py-2 rounded-full whitespace-nowrap transition-colors"
-          >
-            {t('+ Post')}
-          </Link>
-        )}
         <Link
           href="/properties"
           className="hidden sm:inline-flex items-center gap-1 bg-slate-100 hover:bg-slate-200 text-slate-800 font-medium text-sm px-5 py-2.5 rounded-full transition-all duration-200"
@@ -142,13 +131,6 @@ export default function Navbar() {
             className="mt-3 text-center bg-slate-100 hover:bg-slate-200 active:bg-slate-300 text-slate-800 font-semibold text-sm px-5 py-3 rounded-full transition-colors duration-150"
           >
             {t('Browse Properties')}
-          </Link>
-          <Link
-            href="/post-property"
-            onClick={() => setMenuOpen(false)}
-            className="mt-2 text-center bg-slate-900 hover:bg-[#2ec440] active:bg-[#28b039] text-white font-semibold text-sm px-5 py-3 rounded-full transition-colors duration-150"
-          >
-            {t('Post a property')}
           </Link>
           <LanguagePicker className="mt-3 self-start" />
           {isLoggedIn ? (
