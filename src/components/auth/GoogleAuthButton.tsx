@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useAuth, type Account } from "@/lib/auth-context";
-import { useIsNativeApp, useIsNativeIosApp } from "@/lib/nativeApp";
+import { useIsNativeApp, useIsNativeIosApp, useIosWebGoogleSignIn } from "@/lib/nativeApp";
 import { useLanguage } from "@/lib/i18n/language";
 
 interface GoogleIdentity {
@@ -103,6 +103,7 @@ export default function GoogleAuthButton({ text = "signin_with", allowCreate = f
   const { loginWithGoogle } = useAuth();
   const isNativeApp = useIsNativeApp();
   const isIosApp = useIsNativeIosApp();
+  const iosWebGoogle = useIosWebGoogleSignIn();
   const wrapperRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLDivElement>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -183,8 +184,24 @@ export default function GoogleAuthButton({ text = "signin_with", allowCreate = f
     };
   }, [isNativeApp]);
 
-  // Not offered in the iPhone app (Google sign-in is set up for Android only there); people sign in with email and password.
-  if (isIosApp) return null;
+  // In the iOS app, Google sign-in runs in a Safari sign-in sheet that the app opens (/app-signin), and comes back signed in.
+  // Hidden until it is switched on (see IOS_GOOGLE_SIGNIN_ENABLED), and on iOS builds that cannot open the sheet.
+  if (isIosApp) {
+    if (!iosWebGoogle) return null;
+    return (
+      <PlainGoogleButton
+        label={LABELS[text]}
+        onClick={() => {
+          const blocked = latest.current.beforeSubmit?.();
+          if (blocked) {
+            latest.current.onError(blocked);
+            return;
+          }
+          window.ReactNativeWebView?.postMessage(JSON.stringify({ type: "google-sign-in-web", mode: latest.current.allowCreate ? "signup" : "signin" }));
+        }}
+      />
+    );
+  }
 
   if (isNativeApp) {
     return (

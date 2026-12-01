@@ -142,6 +142,8 @@ interface AuthContextValue {
    * change the client didn't cause directly (payment-service granting seller_manager after a
    * free-tier pick or a Stripe webhook, a professional completing their profile, etc). */
   refreshAccount: (sessionToken?: string, makeActive?: AccountRole) => Promise<void>;
+  /** Signs in with a session token obtained elsewhere (the iOS app's Google sign-in sheet hands one back). Returns the account, or null. */
+  adoptSession: (sessionToken: string) => Promise<Account | null>;
   /** True once the initial session check (validating any stored token against the
    * backend) has finished. Use this to avoid gating protected content on the
    * initial `false` value of `isLoggedIn`, which is only a default until then. */
@@ -398,6 +400,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // `sessionToken` is for the moment right after sign-up, when this function was made before there was a session and `token` is still empty.
   // `makeActive` opens that role's workspace when the account holds it now (a shop that has just been opened).
+  const adoptSession = async (sessionToken: string): Promise<Account | null> => {
+    try {
+      const res = await fetch(`${API_URL}/auth/me`, { headers: { Authorization: `Bearer ${sessionToken}` } });
+      if (!res.ok) return null;
+      const data = await res.json();
+      const nextAccount = data.account as Account;
+      applySession((data.token as string | undefined) ?? sessionToken, nextAccount);
+      return nextAccount;
+    } catch {
+      return null;
+    }
+  };
+
   const refreshAccount = async (sessionToken?: string, makeActive?: AccountRole): Promise<void> => {
     const current = sessionToken ?? token;
     if (!current) return;
@@ -493,7 +508,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ isLoggedIn, signup, loginWithCredentials, loginWithGoogle, loginWithWhatsapp, logout, isApprovedSeller, refreshAccount, isAuthReady, account, activeRole, switchRole, token, changePassword, createUser, updateMyCountry, updateMyCompany }}>
+    <AuthContext.Provider value={{ isLoggedIn, signup, loginWithCredentials, loginWithGoogle, loginWithWhatsapp, logout, isApprovedSeller, refreshAccount, adoptSession, isAuthReady, account, activeRole, switchRole, token, changePassword, createUser, updateMyCountry, updateMyCompany }}>
       {children}
     </AuthContext.Provider>
   );
