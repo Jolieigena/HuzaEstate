@@ -2,7 +2,7 @@ import type { LegalDocument } from "@/components/legal/LegalPage";
 
 export const DELETE_ACCOUNT: LegalDocument = {
   title: "Delete your account",
-  updated: "26 October 2026",
+  updated: "1 December 2026",
   intro:
     "Anyone with a HuzaEstate account (buyer, seller, professional, furniture supplier or organisation staff) can ask us to delete it here. This page explains how, what is deleted and what we keep.",
   sections: [
@@ -14,7 +14,7 @@ export const DELETE_ACCOUNT: LegalDocument = {
           list: [
             "Enter the email address of your account in the form at the end of this page and send the request.",
             "We email a confirmation link to that address. Open it, so we know the request is really yours. Nothing is deleted until you do.",
-            "Once you confirm, our team deletes your account. We aim to finish within 30 days.",
+            "Opening the link deletes your account straight away and signs you out everywhere. This cannot be undone.",
           ],
         },
         "You can also use the form if you can no longer sign in, as long as you can still read email sent to the address of the account.",

@@ -16,14 +16,14 @@ const REASONS: { value: string; label: string }[] = [
 ];
 const inputClass = "w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition-colors focus:border-[#2ec440] focus:ring-2 focus:ring-[#2ec440]/20";
 
-async function post(path: string, body: unknown): Promise<{ ok: true } | { ok: false; error: string }> {
+async function post(path: string, body: unknown): Promise<{ ok: true; data: { deleted?: boolean } | null } | { ok: false; error: string }> {
   try {
     const res = await fetch(`${API_URL}${path}`, {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-huza-client": "web" },
       body: JSON.stringify(body),
     });
-    if (res.ok) return { ok: true };
+    if (res.ok) return { ok: true, data: await res.json().catch(() => null) };
     const data = await res.json().catch(() => null);
     return { ok: false, error: typeof data?.message === "string" ? data.message : "Something went wrong. Please try again." };
   } catch {
@@ -41,19 +41,33 @@ function Panel({ tone, children }: { tone: "ok" | "error"; children: React.React
 }
 
 function Confirm({ token }: { token: string }) {
-  const [state, setState] = useState<"working" | "done" | { error: string }>("working");
+  const { token: session, logout } = useAuth();
+  const [state, setState] = useState<"working" | "deleted" | "confirmed" | { error: string }>("working");
   useEffect(() => {
     let cancelled = false;
     post("/auth/delete-account-confirm", { token }).then((result) => {
-      if (!cancelled) setState(result.ok ? "done" : { error: result.error });
+      if (cancelled) return;
+      if (!result.ok) return setState({ error: result.error });
+      setState(result.data?.deleted === true ? "deleted" : "confirmed");
     });
     return () => {
       cancelled = true;
     };
   }, [token]);
 
-  if (state === "working") return <p className="text-sm font-semibold text-slate-500">Confirming your request…</p>;
-  if (state === "done") return <Panel tone="ok">Your request is confirmed. Our team will delete your account.</Panel>;
+  // When this browser was signed in to the account that is now gone, it signs out here too.
+  useEffect(() => {
+    if (state !== "deleted" || !session) return;
+    fetch(`${API_URL}/auth/me`, { headers: { Authorization: `Bearer ${session}` } })
+      .then((res) => {
+        if (res.status === 401) logout();
+      })
+      .catch(() => {});
+  }, [state, session, logout]);
+
+  if (state === "working") return <p className="text-sm font-semibold text-slate-500">Deleting your account…</p>;
+  if (state === "deleted") return <Panel tone="ok">Your account is deleted.</Panel>;
+  if (state === "confirmed") return <Panel tone="ok">Your request is confirmed. Our team will delete your account.</Panel>;
   return <Panel tone="error">{state.error}</Panel>;
 }
 
