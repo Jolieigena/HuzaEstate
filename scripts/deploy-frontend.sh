@@ -4,7 +4,7 @@
 # Run it from Git Bash, from anywhere:   bash scripts/deploy-frontend.sh
 # It needs:
 #   - Docker Desktop running on this PC (the image is built here, not on the server);
-#   - the SSH shortcut "huza-estate" to work from this PC;
+#   - the SSH shortcut "huza-estate" to work from this PC (as root, or as a personal account that has docker and sudo rights, e.g. kim);
 #   - your changes committed and pushed first, because the build uses the files in this folder.
 #
 # The upload carries on from the last byte the server already has after a dropped connection (scp starts again from zero), and the
@@ -68,10 +68,13 @@ echo "local size $(stat -c %s "$OUT")"
 if ! upload "$OUT" fe.tar.gz; then echo "FAILED: the upload did not finish."; exit 1; fi
 
 for j in 1 2 3 4 5 6; do
-  ssh -o ConnectTimeout=20 "$HOST" 'cd ~/huzaestate/huzaestate-fe && gunzip -c ~/fe.tar.gz | docker load >/dev/null && docker-compose up -d --no-deps --no-build frontend 2>&1 | tail -1 && rm ~/fe.tar.gz; sleep 8; docker images huzaestate-frontend --format "{{.ID}} {{.CreatedAt}}"; curl -s -o /dev/null -w "shop %{http_code}\n" localhost:8085/shop' && break
+  ssh -o ConnectTimeout=20 "$HOST" 'U=$HOME; sudo -n env U="$U" bash -s' <<'REMOTE' && break
+cd /root/huzaestate/huzaestate-fe && gunzip -c "$U/fe.tar.gz" | docker load >/dev/null && docker-compose up -d --no-deps --no-build frontend 2>&1 | tail -1 && rm "$U/fe.tar.gz"
+sleep 8; docker images huzaestate-frontend --format "{{.ID}} {{.CreatedAt}}"; curl -s -o /dev/null -w "shop %{http_code}\n" localhost:8085/shop
+REMOTE
   echo "load retry"; sleep 8
 done
 rm -f "$OUT"
 # UAT (uat.huzaestate.com) follows live: copy the new image there in the background.
-ssh -o ConnectTimeout=20 "$HOST" 'nohup /root/huzaestate/uat-sync.sh >/dev/null 2>&1 &' 2>/dev/null && echo "UAT update started"
+ssh -o ConnectTimeout=20 "$HOST" 'nohup sudo -n /root/huzaestate/uat-sync.sh >/dev/null 2>&1 &' 2>/dev/null && echo "UAT update started"
 echo DONE

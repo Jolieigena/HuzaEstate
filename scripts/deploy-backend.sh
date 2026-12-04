@@ -5,7 +5,7 @@
 # Services: api-gateway, access-service, communication-service, payment-service, property-service, ai-service.
 # It needs:
 #   - Docker Desktop running on this PC (images are never built on the server);
-#   - the SSH shortcut "huza-estate" to work from this PC;
+#   - the SSH shortcut "huza-estate" to work from this PC (as root, or as a personal account that has docker and sudo rights, e.g. kim);
 #   - the backend (huza-estate-b) committed and pushed first, because the build uses the files in that folder.
 # Afterwards UAT (uat.huzaestate.com) is brought up to date with live in the background.
 set -u
@@ -54,7 +54,7 @@ echo "$SVC: image saved, $(stat -c %s "$OUT") bytes"
 if ! upload "$OUT" "be-$SVC.tar.gz"; then echo "FAILED: the upload did not finish."; exit 1; fi
 
 for j in 1 2 3 4 5 6; do
-  ssh -o ConnectTimeout=20 "$HOST" "cd ~/huzaestate/huza-estate-b && gunzip -c ~/be-$SVC.tar.gz | docker load && docker-compose up -d --no-deps --no-build $SVC 2>&1 | tail -1 && rm ~/be-$SVC.tar.gz && echo LOADED-OK" && break
+  ssh -o ConnectTimeout=20 "$HOST" "U=\$HOME; sudo -n bash -c \"cd /root/huzaestate/huza-estate-b && gunzip -c \$U/be-$SVC.tar.gz | docker load && docker-compose up -d --no-deps --no-build $SVC 2>&1 | tail -1 && rm \$U/be-$SVC.tar.gz && echo LOADED-OK\"" && break
   echo "load retry"; sleep 8
 done
 for k in $(seq 1 18); do
@@ -64,5 +64,5 @@ for k in $(seq 1 18); do
   sleep 10
 done
 rm -f "$OUT"
-ssh -o ConnectTimeout=20 "$HOST" 'nohup /root/huzaestate/uat-sync.sh >/dev/null 2>&1 &' 2>/dev/null && echo "UAT update started"
+ssh -o ConnectTimeout=20 "$HOST" 'nohup sudo -n /root/huzaestate/uat-sync.sh >/dev/null 2>&1 &' 2>/dev/null && echo "UAT update started"
 echo DONE
