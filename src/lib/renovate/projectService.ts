@@ -58,8 +58,20 @@ function ensureLoaded(): RenovationProject[] {
   return projects;
 }
 
+/** Told when the browser had no room left for a project, so the person is not left thinking it was saved. */
+export const STORAGE_FULL_EVENT = "huzaestate:renovate-storage-full";
+
 function persist() {
-  if (projects) RenovationStorageService.saveProjects(projects);
+  if (!projects) return;
+  if (RenovationStorageService.saveProjects(projects)) return;
+  // The browser's storage is full (room photos and AI pictures are large). Keep what matters: the pictures of earlier designs go from the
+  // stored copy first (the one shown stays), the project itself stays whole in memory and in the account.
+  const lean = projects.map((project) => ({
+    ...project,
+    concepts: project.concepts.map((concept) => (concept.id === project.selectedConceptId || concept === project.concepts[project.concepts.length - 1] ? concept : { ...concept, areaViews: [] })),
+  }));
+  if (RenovationStorageService.saveProjects(lean)) return;
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(STORAGE_FULL_EVENT));
 }
 
 function activityEvent(type: ActivityEventType, category: ActivityCategory, actor: string, details?: string, link?: string, relatedItem?: string): ActivityEvent {
@@ -266,6 +278,11 @@ export const RenovationProjectService = {
       (p) => ({ ...p, uploads: { ...p.uploads, [category]: [...files, ...p.uploads[category]] } }),
       { activity: activityEvent("photograph_uploaded", "assessment", "You", `Uploaded ${files.length} file${files.length === 1 ? "" : "s"}.`) }
     );
+  },
+
+  /** Replaces one list of uploads as the person changed it (a file added, taken off, or tagged with another room). */
+  setUploads(id: string, category: keyof RenovationProject["uploads"], files: UploadedFile[]): RenovationProject | undefined {
+    return mutate(id, (p) => ({ ...p, uploads: { ...p.uploads, [category]: files } }));
   },
 
   removeUpload(id: string, category: keyof RenovationProject["uploads"], fileId: string): RenovationProject | undefined {

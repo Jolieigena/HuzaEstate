@@ -6,11 +6,10 @@ import Image from "@/components/PropertyImage";
 import Select from "@/components/shared/Select";
 import BudgetInput from "@/components/shared/BudgetInput";
 import { getMyProperties, MyProperty } from "@/lib/myProperties";
-import { newId } from "@/lib/renovate/factory";
+import { readPhoto } from "@/lib/renovate/readPhoto";
 import { PropertyType, PROPERTY_TYPE_LABELS, RENOVATION_AREA_LABELS, RENOVATION_STYLE_LABELS, RenovationAreaKey, RenovationPropertyInfo, RenovationStyle, UploadedFile } from "@/lib/renovate/types";
 
 const MAX_PHOTOS = 6;
-const MAX_SIDE_PX = 900;
 
 // What can be renovated, most common first. "Whole house" stands alone: it cannot be combined with a single room.
 const WHOLE_HOUSE: RenovationAreaKey = "full_property";
@@ -40,30 +39,6 @@ interface PropertySelectorProps {
    *  holding the choice), and where it is. A choice is an area's key, or "custom:" and the words the person typed for something that
    *  is not in the list. It does not have to be one of theirs on the site. */
   onRegister: (property: RenovationPropertyInfo, photos: UploadedFile[], areas: string[], style: RenovationStyle | null, budget: number | null, budgetCurrency: string) => void | Promise<void>;
-}
-
-/** A photo made small enough to keep with the project (a JPEG of at most 900 px on its longer side), as a data address, so it is
- *  still there when the page is reopened. Returns null for a file the browser cannot read as a picture. */
-function readPhoto(file: File): Promise<UploadedFile | null> {
-  return new Promise((resolve) => {
-    const url = URL.createObjectURL(file);
-    const img = new window.Image();
-    img.onload = () => {
-      const scale = Math.min(1, MAX_SIDE_PX / Math.max(img.width, img.height));
-      const canvas = document.createElement("canvas");
-      canvas.width = Math.round(img.width * scale);
-      canvas.height = Math.round(img.height * scale);
-      canvas.getContext("2d")?.drawImage(img, 0, 0, canvas.width, canvas.height);
-      URL.revokeObjectURL(url);
-      const previewUrl = canvas.toDataURL("image/jpeg", 0.78);
-      resolve({ id: newId("file"), name: file.name, fileType: "jpg", size: Math.round(previewUrl.length * 0.75), category: "room_photo", previewUrl, status: "uploaded", uploadedAt: new Date().toISOString(), uploadedBy: "You" });
-    };
-    img.onerror = () => {
-      URL.revokeObjectURL(url);
-      resolve(null);
-    };
-    img.src = url;
-  });
 }
 
 const inputClass = "w-full px-4 py-3 rounded-xl border border-slate-200 bg-white text-[15px] focus:outline-none focus:ring-4 focus:ring-[#2ec440]/15 focus:border-[#2ec440] transition";
@@ -108,7 +83,7 @@ export default function PropertySelector({ initial, onSelectOwned, onRegister }:
     const room = MAX_PHOTOS - photos.length;
     const chosen = Array.from(list).filter((f) => f.type.startsWith("image/")).slice(0, Math.max(room, 0));
     if (chosen.length < list.length) setPhotoError(room <= 0 ? `You can add up to ${MAX_PHOTOS} photos.` : "Only pictures can be added here, up to six in all.");
-    const read = (await Promise.all(chosen.map(readPhoto))).filter((p): p is UploadedFile => p !== null).map((p) => ({ ...p, relatedAreaId: areas[0] }));
+    const read = (await Promise.all(chosen.map((file) => readPhoto(file)))).filter((p): p is UploadedFile => p !== null).map((p) => ({ ...p, relatedAreaId: areas[0] }));
     if (read.length) setPhotos((prev) => [...prev, ...read].slice(0, MAX_PHOTOS));
   };
 

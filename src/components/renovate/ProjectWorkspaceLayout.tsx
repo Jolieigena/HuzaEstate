@@ -4,7 +4,8 @@ import { ReactNode, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { RenovationProject } from "@/lib/renovate/types";
-import { RenovationProjectService } from "@/lib/renovate/projectService";
+import { RenovationProjectService, STORAGE_FULL_EVENT } from "@/lib/renovate/projectService";
+import { hasPicture } from "@/lib/renovate/redesign";
 import { getProjectProgress } from "@/lib/renovate/progress";
 import { formatRelativeTime, propertyLocationLabel } from "@/lib/renovate/format";
 import { useToast } from "@/lib/toast-context";
@@ -25,7 +26,8 @@ const STEPS: { key: string; label: string; segment: string; segments: string[] }
 /** Which steps are done, and which the person may open now: a step opens once the one before it is done. */
 function pathState(project: RenovationProject) {
   const briefConfirmed = !["draft", "property_setup", "assessment_in_progress"].includes(project.status);
-  const designChosen = !!project.selectedConceptId;
+  // A design counts only once it holds a real picture: one with no room photo behind it leaves nothing to download or send to a professional.
+  const designChosen = project.concepts.some((c) => c.id === project.selectedConceptId && c.areaViews.some(hasPicture));
   const hired = ["awaiting_professional_review", "awaiting_quotations", "quotation_received", "ready_for_execution"].includes(project.status);
   const done = [briefConfirmed, designChosen, hired, hired];
   const open = [true, briefConfirmed, designChosen, designChosen];
@@ -34,7 +36,7 @@ function pathState(project: RenovationProject) {
   return { done, open, resume };
 }
 
-const CONTINUE_HINT = ["Confirm your brief to see your redesign.", "Choose your design to continue.", "", ""];
+const CONTINUE_HINT = ["Confirm your brief to see your redesign.", "Make your redesign to continue.", "", ""];
 
 function LocationIcon() {
   return (
@@ -61,6 +63,13 @@ export default function ProjectWorkspaceLayout({ project, children }: { project:
   const { done, open, resume } = pathState(project);
   const currentStep = STEPS.findIndex((step) => step.segments.includes(activeSegment));
   const pathSteps = STEPS.map((step) => ({ key: step.key, label: step.label, href: `${base}/${step.segment}` }));
+
+  // The browser ran out of room to keep the project: say so, since it would otherwise be gone when reopened on this device.
+  useEffect(() => {
+    const warn = () => showToast("This device has no room left to keep your project. Delete an old project, or sign in so it is kept in your account.", "error");
+    window.addEventListener(STORAGE_FULL_EVENT, warn);
+    return () => window.removeEventListener(STORAGE_FULL_EVENT, warn);
+  }, [showToast]);
 
   // The project's own front page is the path itself: it opens on the step the person is up to.
   useEffect(() => {

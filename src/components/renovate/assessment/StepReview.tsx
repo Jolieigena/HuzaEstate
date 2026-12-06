@@ -12,11 +12,15 @@ import {
 } from "@/lib/renovate/types";
 import { AssessmentWarning } from "@/lib/renovate/assessmentValidation";
 import { formatTyped } from "@/lib/currency/studioMoney";
+import FileUploadList from "@/components/renovate/FileUploadList";
 
 interface Props {
   property: RenovationPropertyInfo;
   assessment: RenovationAssessment;
   uploads: ProjectUploads;
+  onChangeUploads: (uploads: Partial<ProjectUploads>) => void;
+  /** Shown when the person tried to start designing with no photo. */
+  photoError?: string;
   warnings: AssessmentWarning[];
   onEditStep: (step: AssessmentStepKey) => void;
 }
@@ -33,7 +37,8 @@ function Row({ title, onEdit, children }: { title: string; onEdit: () => void; c
   );
 }
 
-export default function StepReview({ assessment, warnings, onEditStep }: Props) {
+export default function StepReview({ assessment, uploads, onChangeUploads, photoError, warnings, onEditStep }: Props) {
+  const areaOptions = assessment.areas.map((a) => ({ id: a.id, label: a.customLabel || RENOVATION_AREA_LABELS[a.areaKey] }));
   const safetyFlags = (Object.entries(assessment.safety.concerns) as [SafetyConcernKey, string][]).filter(([, v]) => v === "yes" || v === "unknown");
   const budget = assessment.budgetTimeline.targetBudget;
 
@@ -71,6 +76,16 @@ export default function StepReview({ assessment, warnings, onEditStep }: Props) 
               ))}
             </div>
           </Row>
+        )}
+      </div>
+
+      <div>
+        <h3 className="mb-2 text-sm font-semibold text-slate-900">Photos of the rooms</h3>
+        <FileUploadList files={uploads.photos} onChange={(photos) => onChangeUploads({ photos })} category="room_photo" areaOptions={areaOptions} helperText="JPG, PNG or WEBP. Huza AI redesigns each room from its photo." />
+        {photoError && (
+          <p className="mt-2 text-sm font-semibold text-red-600" role="alert">
+            {photoError}
+          </p>
         )}
       </div>
 

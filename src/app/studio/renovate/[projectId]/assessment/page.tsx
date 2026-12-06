@@ -7,6 +7,8 @@ import { RenovationProjectService } from "@/lib/renovate/projectService";
 import { assessmentStepKeys, ASSESSMENT_STEP_LABELS, AssessmentStepKey, RenovationAssessment, RenovationPropertyInfo } from "@/lib/renovate/types";
 import { collectAssessmentWarnings, validateStep, StepErrors } from "@/lib/renovate/assessmentValidation";
 import { useToast } from "@/lib/toast-context";
+import { hasRedesignPhoto } from "@/lib/renovate/readPhoto";
+import type { ProjectUploads } from "@/lib/renovate/types";
 import StepProperty from "@/components/renovate/assessment/StepProperty";
 import StepAreas from "@/components/renovate/assessment/StepAreas";
 import StepCondition from "@/components/renovate/assessment/StepCondition";
@@ -37,6 +39,7 @@ export default function AssessmentWizardPage() {
   const [stepIndex, setStepIndex] = useState(() => initialStepIndex(project.assessment));
   const [errors, setErrors] = useState<StepErrors>({});
   const [dirty, setDirty] = useState(false);
+  const [photoError, setPhotoError] = useState("");
 
   const [loadedProjectId, setLoadedProjectId] = useState(project.id);
   if (project.id !== loadedProjectId) {
@@ -61,6 +64,16 @@ export default function AssessmentWizardPage() {
   const stepKeys = assessmentStepKeys(draft);
   const stepKey = stepKeys[stepIndex];
   const warnings = useMemo(() => collectAssessmentWarnings(draft), [draft]);
+
+  // Uploads persist immediately (not part of the local draft) since files must survive step navigation without loss.
+  const changeUploads = (u: Partial<ProjectUploads>) => {
+    (Object.keys(u) as (keyof ProjectUploads)[]).forEach((category) => {
+      const files = u[category];
+      if (files) RenovationProjectService.setUploads(project.id, category, files);
+    });
+    setPhotoError("");
+    setDirty(true);
+  };
 
   const patch = <K extends keyof RenovationAssessment>(key: K, value: RenovationAssessment[K]) => {
     setDraft((prev) => ({ ...prev, [key]: value }));
@@ -115,6 +128,11 @@ export default function AssessmentWizardPage() {
 
   // Confirming the brief starts the design: the redesign is made right away, with the progress shown on the Redesign page.
   const handleStartDesigning = () => {
+    // The AI redesigns a room from its photo, so without one there is nothing to make: ask for it here instead of ending on an empty page.
+    if (!hasRedesignPhoto(project.uploads.photos)) {
+      setPhotoError("Add a photo of the room you want redesigned. Huza AI redesigns from your photo.");
+      return;
+    }
     if (!finalizeReview()) return;
     RenovationProjectService.startGeneration(project.id);
     showToast("Brief confirmed. Huza AI is designing your renovation.");
@@ -174,17 +192,13 @@ export default function AssessmentWizardPage() {
             conditions={draft.conditions}
             onChangeConditions={(c) => patch("conditions", c)}
             uploads={project.uploads}
-            onChangeUploads={(u) => {
-              if (u.photos) RenovationProjectService.addUploads(project.id, "photos", u.photos.filter((f) => !project.uploads.photos.some((e) => e.id === f.id)));
-              // Uploads persist immediately (not part of the local draft) since files must survive step navigation without loss.
-              setDirty(true);
-            }}
+            onChangeUploads={changeUploads}
           />
         )}
         {stepKey === "keep_remove_change" && <StepKeepRemoveChange areas={draft.areas} items={draft.keepRemoveChange} onChange={(items) => patch("keepRemoveChange", items)} />}
         {stepKey === "safety" && <StepSafety value={draft.safety} onChange={(p) => patch("safety", { ...draft.safety, ...p })} />}
         {stepKey === "review" && (
-          <StepReview property={propertyDraft} assessment={draft} uploads={project.uploads} warnings={warnings} onEditStep={(key) => setStepIndex(Math.max(stepKeys.indexOf(key), 0))} />
+          <StepReview property={propertyDraft} assessment={draft} uploads={project.uploads} onChangeUploads={changeUploads} photoError={photoError} warnings={warnings} onEditStep={(key) => setStepIndex(Math.max(stepKeys.indexOf(key), 0))} />
         )}
       </div>
 

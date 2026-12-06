@@ -17,6 +17,12 @@ import { FurnitureApi, STOCK_LABELS, type Product } from "@/lib/furniture/api";
 import InfiniteSentinel from "@/components/shared/InfiniteSentinel";
 import { useInfinitePages } from "@/lib/useInfinitePages";
 
+/** The cheapest combination that is not sold out (the first one when all are), matching the "From" price on the listing. */
+function cheapestBuyable<T extends { price: number; quantity?: number }>(variants: T[]): T {
+  const buyable = variants.filter((v) => v.quantity !== 0);
+  return (buyable.length ? buyable : variants).reduce((best, v) => (v.price < best.price ? v : best));
+}
+
 export default function ProductPage({ params }: { params: Promise<{ id: string }> }) {
   const money = useDisplayCurrency();
   const { id } = use(params);
@@ -78,8 +84,8 @@ export default function ProductPage({ params }: { params: Promise<{ id: string }
   const options = product.options ?? [];
   const variants = product.variants ?? [];
   const hasOptions = options.length > 0 && variants.length > 0;
-  // The combination shown: what was picked, else the first one that can be bought.
-  const shown = hasOptions ? (picked.length === options.length && picked.every((value, i) => options[i].values.includes(value)) ? picked : (variants.find((v) => v.quantity !== 0) ?? variants[0]).values) : [];
+  // The combination shown: what was picked, else the cheapest one that can be bought, so the price here is the "From" price the listing showed.
+  const shown = hasOptions ? (picked.length === options.length && picked.every((value, i) => options[i].values.includes(value)) ? picked : cheapestBuyable(variants).values) : [];
   const variant = hasOptions ? variants.find((v) => v.values.every((value, i) => value === shown[i])) : undefined;
   const variantSoldOut = variant?.quantity === 0;
   const canBuy = orderable && (!hasOptions || (variant !== undefined && !variantSoldOut));

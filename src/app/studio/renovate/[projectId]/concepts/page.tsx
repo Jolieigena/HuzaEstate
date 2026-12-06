@@ -10,6 +10,8 @@ import { hasPicture, redesignRooms } from "@/lib/renovate/redesign";
 import { makeScope } from "@/lib/renovate/makeScope";
 import { useAuth } from "@/lib/auth-context";
 import { useToast } from "@/lib/toast-context";
+import { hasRedesignPhoto } from "@/lib/renovate/readPhoto";
+import { useRouter } from "next/navigation";
 import NewDesignPanel from "@/components/shared/NewDesignPanel";
 import GenerationProgress from "@/components/renovate/GenerationProgress";
 import EditPanel from "@/components/shared/EditPanel";
@@ -18,6 +20,8 @@ import type { Attachment } from "@/lib/ai/attachments";
 /** What the new design will be made from, in the pane on the right. */
 function NewDesign({ open, onClose, replacing }: { open: boolean; onClose: () => void; replacing: boolean }) {
   const project = useRenovationProjectContext();
+  const router = useRouter();
+  const { showToast } = useToast();
   return (
     <NewDesignPanel
       open={open}
@@ -31,6 +35,12 @@ function NewDesign({ open, onClose, replacing }: { open: boolean; onClose: () =>
       confirmLabel={replacing ? "Make a new design" : "Design my renovation"}
       onConfirm={() => {
         onClose();
+        // Nothing can be redesigned without a room photo: take the person to where one is added.
+        if (!hasRedesignPhoto(project.uploads.photos)) {
+          showToast("Add a photo of the room first.");
+          router.push(`/studio/renovate/${project.id}/assessment`);
+          return;
+        }
         RenovationProjectService.startGeneration(project.id);
       }}
     />

@@ -4,6 +4,7 @@ import ImageDropArea from "@/components/shared/ImageDropArea";
 import { useEffect, useId, useRef, useState } from "react";
 import Dialog from "@/components/Dialog";
 import Select from "@/components/shared/Select";
+import Link from "next/link";
 import { useAuth } from "@/lib/auth-context";
 import { useToast } from "@/lib/toast-context";
 import { uploadProfessionalImage } from "@/lib/professional/api";
@@ -37,8 +38,10 @@ function toInput(design: Design): DesignInput {
 
 /** The professional's own designs: publish interior and exterior designs, each with a quote. */
 export default function DesignsPage() {
-  const { token, isAuthReady } = useAuth();
+  const { token, isAuthReady, account } = useAuth();
   const { showToast } = useToast();
+  // The public catalogue lists only designers whose profile is complete, so until then a published design is not seen by anyone.
+  const hiddenFromPublic = account?.professionalProfileCompleted === false;
   const [designs, setDesigns] = useState<Design[] | null>(null);
   const [error, setError] = useState("");
   const [editing, setEditing] = useState<{ id?: string; input: DesignInput } | null>(null);
@@ -110,6 +113,15 @@ export default function DesignsPage() {
                   <span className="text-xs font-bold uppercase tracking-wider text-slate-500">{DESIGN_CATEGORY_LABELS[design.category]}</span>
                   <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${design.status === "published" ? "bg-[#2ec440]/10 text-[#219b31]" : "bg-slate-100 text-slate-500"}`}>{design.status === "published" ? "Published" : "Draft"}</span>
                 </div>
+                {hiddenFromPublic && design.status === "published" && (
+                  <p className="mb-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800">
+                    Not on the public site yet.{" "}
+                    <Link href="/professional/profile" className="underline">
+                      Complete your profile
+                    </Link>{" "}
+                    to show it.
+                  </p>
+                )}
                 <h3 className="font-black text-slate-900">{design.title}</h3>
                 <p className="mt-1 text-sm font-semibold text-slate-700">{formatDesignPrice(design)}</p>
                 <div className="mt-auto flex flex-wrap gap-2 pt-4">

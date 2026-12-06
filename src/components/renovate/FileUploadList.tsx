@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { UploadCategory, UploadedFile } from "@/lib/renovate/types";
 import { formatBytes } from "@/lib/renovate/format";
 import { newId } from "@/lib/renovate/factory";
+import { readPhoto } from "@/lib/renovate/readPhoto";
 import { useImagePaste } from "@/lib/useImageDrop";
 import Select from "@/components/shared/Select";
 
@@ -48,16 +49,15 @@ interface FileUploadListProps {
 
 /**
  * Reusable drag-and-drop / file-picker upload control for the Renovate
- * module. This is a prototype: files are never sent to a server. Only file
- * metadata plus a local, safe blob preview URL (via URL.createObjectURL) are
- * stored, and everything disappears when the browser tab is closed.
+ * module. Pictures are kept with the project as small JPEG data addresses (so the AI can redesign from them and they are still there
+ * when the project is reopened); other files keep only their metadata.
  */
 export default function FileUploadList({ files, onChange, category, uploadedBy = "You", helperText, areaOptions }: FileUploadListProps) {
   const [dragOver, setDragOver] = useState(false);
   const [error, setError] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const addFiles = (fileList: FileList | File[] | null) => {
+  const addFiles = async (fileList: FileList | File[] | null) => {
     if (!fileList || fileList.length === 0) return;
     setError("");
     const accepted: UploadedFile[] = [];
@@ -68,6 +68,7 @@ export default function FileUploadList({ files, onChange, category, uploadedBy =
       return;
     }
 
+    const pictures: { file: File; ext: string }[] = [];
     Array.from(fileList).forEach((file) => {
       const ext = extensionOf(file.name);
       if (!ALLOWED_EXTENSIONS.includes(ext)) {
@@ -82,23 +83,32 @@ export default function FileUploadList({ files, onChange, category, uploadedBy =
         rejected.push(`${file.name} (too large)`);
         return;
       }
-      const isDuplicate = [...files, ...accepted].some((f) => f.name === file.name && f.size === file.size);
+      const isDuplicate = [...files, ...accepted, ...pictures.map((p) => p.file)].some((f) => f.name === file.name && f.size === file.size);
       if (isDuplicate) {
         rejected.push(`${file.name} (already added)`);
         return;
       }
-      const previewUrl = file.type.startsWith("image/") ? URL.createObjectURL(file) : undefined;
+      if (file.type.startsWith("image/")) {
+        pictures.push({ file, ext });
+        return;
+      }
       accepted.push({
         id: newId("file"),
         name: file.name,
         fileType: ext,
         size: file.size,
         category,
-        previewUrl,
         status: "uploaded",
         uploadedAt: new Date().toISOString(),
         uploadedBy,
       });
+    });
+
+    // A picture is made small and kept as a data address; one the browser cannot read is refused instead of being kept as a broken link.
+    const read = await Promise.all(pictures.map(({ file }) => readPhoto(file, category)));
+    read.forEach((photo, index) => {
+      if (photo) accepted.push({ ...photo, name: pictures[index].file.name, uploadedBy });
+      else rejected.push(`${pictures[index].file.name} (could not be read as a picture)`);
     });
 
     if (rejected.length) setError(`Couldn't add: ${rejected.join(", ")}. Allowed types: JPG, JPEG, PNG, WEBP, MP4, MOV or PDF (max 50MB).`);

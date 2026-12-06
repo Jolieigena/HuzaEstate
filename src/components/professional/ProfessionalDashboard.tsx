@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useAuth } from "@/lib/auth-context";
+import { DesignsApi } from "@/lib/designs/api";
 import { fetchMyProfessionalInquiries, fetchProfessionalReviews } from "@/lib/professional/api";
 import { Card, PageFrame, PrimaryLink } from "./ui";
 
@@ -20,6 +21,7 @@ function StatCard({ href, label, value }: { href: string; label: string; value: 
 export default function ProfessionalDashboard() {
   const { account, token, isAuthReady } = useAuth();
   const [unreadCount, setUnreadCount] = useState<number | null>(null);
+  const [openRequests, setOpenRequests] = useState<number | null>(null);
   const [rating, setRating] = useState<{ averageRating: number; reviewCount: number } | null>(null);
 
   useEffect(() => {
@@ -27,6 +29,9 @@ export default function ProfessionalDashboard() {
     let cancelled = false;
     fetchMyProfessionalInquiries(token).then((inquiries) => {
       if (!cancelled) setUnreadCount(inquiries.filter((i) => !i.read).length);
+    });
+    DesignsApi.incomingRequests(token).then((result) => {
+      if (!cancelled && result.ok) setOpenRequests(result.data.requests.filter((r) => r.status === "open" || r.status === "quoted").length);
     });
     fetchProfessionalReviews(account.id).then((result) => {
       if (!cancelled) setRating({ averageRating: result.averageRating, reviewCount: result.reviewCount });
@@ -38,8 +43,9 @@ export default function ProfessionalDashboard() {
 
   return (
     <PageFrame title={`Welcome, ${account?.name ?? "there"}`}>
-      <div className="mb-6 grid gap-4 sm:grid-cols-2">
+      <div className="mb-6 grid gap-4 sm:grid-cols-3">
         <StatCard href="/professional/inquiries" label="Unread inquiries" value={unreadCount === null ? "—" : String(unreadCount)} />
+        <StatCard href="/professional/requests" label="Open requests" value={openRequests === null ? "—" : String(openRequests)} />
         <StatCard href="/professional/reviews" label="Average rating" value={rating === null ? "—" : rating.reviewCount === 0 ? "No reviews yet" : `${rating.averageRating.toFixed(1)} (${rating.reviewCount})`} />
       </div>
       <Card className="max-w-xl">
