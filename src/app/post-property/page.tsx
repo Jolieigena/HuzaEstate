@@ -1,6 +1,6 @@
 "use client";
 
-import React, { Suspense, useEffect, useState } from 'react';
+import React, { Suspense, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import RequireAuth from '@/components/shared/RequireAuth';
@@ -94,6 +94,7 @@ function PostPropertyForm() {
   const [amenities, setAmenities] = useState<string[]>([]);
   const [photos, setPhotos] = useState<CategorizedPhoto[]>([]);
   const [videoFile, setVideoFile] = useState<File | null>(null);
+  const videoFailed = useRef(false);
   const [uploadingPhotos, setUploadingPhotos] = useState(false);
 
   // Resuming a draft — pre-fill everything it already has. A draft can be missing almost any
@@ -199,6 +200,9 @@ function PostPropertyForm() {
 
   // Shared by both the full submit and the draft save — the only differences between the two
   // calls are which endpoint they hit and the `draft` flag (see handleSubmit/handleSaveDraft).
+  // A video that cannot be uploaded does not stop the listing: it is saved without it and the person is told to add it by editing.
+  const tellIfVideoFailed = () => { if (videoFailed.current) showToast(t('Your property was saved, but the video could not be uploaded. Edit the listing to add it.'), 'error'); };
+
   async function buildFields(draft = false) {
     const propertyType = PROPERTY_TYPE_OPTIONS.find((o) => o.label === propertyTypeLabel)?.bucket;
     // The single "City / Location" input (e.g. "Nyarutarama, Kigali") carries both the
@@ -212,7 +216,14 @@ function PostPropertyForm() {
       const videoType = videoContentType(videoFile);
       if (!videoType) throw new Error('Video must be MP4, WebM, or MOV.');
       if (videoFile.size > MAX_VIDEO_BYTES) throw new Error('That video is too large. Choose one under 150 MB, or record it in a lower quality.');
-      videoUrl = await uploadMedia(videoFile, videoType, token);
+      videoFailed.current = false;
+      try {
+        videoUrl = await uploadMedia(videoFile, videoType, token);
+      } catch {
+        videoFailed.current = true;
+      }
+    } else {
+      videoFailed.current = false;
     }
     return {
       title,
@@ -281,6 +292,7 @@ function PostPropertyForm() {
           return;
         }
         notifyPropertiesChanged();
+        tellIfVideoFailed();
         router.push(`/properties/${result.data.id}`);
         return;
       }
@@ -304,9 +316,10 @@ function PostPropertyForm() {
       }
       const data = await res.json();
       notifyPropertiesChanged();
+      tellIfVideoFailed();
       router.push(`/properties/${data.property.id}`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not reach the server. Please try again.');
+      setError(err instanceof Error && !(err instanceof TypeError) ? err.message : 'Could not reach the server. Please try again.');
       setSubmitting(false);
     }
   };
@@ -350,10 +363,11 @@ function PostPropertyForm() {
         }
       }
       notifyPropertiesChanged();
-      showToast(t('Draft saved.'));
+      if (videoFailed.current) tellIfVideoFailed();
+      else showToast(t('Draft saved.'));
       router.push(homePath);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not reach the server. Please try again.');
+      setError(err instanceof Error && !(err instanceof TypeError) ? err.message : 'Could not reach the server. Please try again.');
       setSavingDraft(false);
     }
   };

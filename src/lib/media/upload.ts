@@ -11,13 +11,22 @@ export function videoContentType(file: File): string | null {
   return VIDEO_TYPES_BY_EXTENSION[file.name.split('.').pop()?.toLowerCase() ?? ''] ?? null;
 }
 
+/** What a browser says when a request never got through; its words differ from one browser to another. */
+const CONNECTION_ERROR = /Failed to fetch|NetworkError|Load failed/i;
+
 /** Uploads one file, trying once more if the connection drops (common on mobile data). A sign-in problem is not retried. */
 export async function uploadMedia(file: Blob, contentType: string, token: string | null): Promise<string> {
   try {
     return await uploadMediaOnce(file, contentType, token);
   } catch (error) {
     if (!token || (error instanceof Error && !/Upload failed|Failed to fetch|NetworkError|Load failed/i.test(error.message))) throw error;
-    return uploadMediaOnce(file, contentType, token);
+    try {
+      return await uploadMediaOnce(file, contentType, token);
+    } catch (again) {
+      // Say it in plain words instead of the browser's own "Failed to fetch".
+      if (again instanceof Error && CONNECTION_ERROR.test(again.message)) throw new Error('The upload did not go through. Check your connection and try again.');
+      throw again;
+    }
   }
 }
 

@@ -371,6 +371,8 @@ export const RW: Record<string, string> = {
   "Uploading photos…": "Amafoto arimo kujyanwa…",
   "Publish Listing": "Tangaza itangazo",
   "Submitted listings are reviewed before going live, unless auto-publish applies to your area. Track its status from your": "Amatangazo yoherejwe arasuzumwa mbere yo kugaragara, keretse niba mu gace kawe ahita atangazwa. Kurikirana uko ihagaze kuri",
+  "The upload did not go through. Check your connection and try again.": "Kohereza byanze. Reba umuyoboro wa interineti wongere ugerageze.",
+  "Your property was saved, but the video could not be uploaded. Edit the listing to add it.": "Inzu yawe yabitswe, ariko video ntiyashoboye koherezwa. Hindura itangazo kugira ngo uyongeremo.",
   "Draft saved.": "Umushinga wabitswe.",
   "Video must be MP4, WebM, or MOV.": "Video igomba kuba MP4, WebM cyangwa MOV.",
   "That video is too large. Choose one under 150 MB, or record it in a lower quality.": "Iyo video ni nini cyane. Hitamo iri munsi ya MB 150, cyangwa uyifate mu rwego rwo hasi.",

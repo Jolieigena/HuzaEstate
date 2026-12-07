@@ -17,6 +17,7 @@ import { COUNTRY_OPTIONS, getPropertyCountry } from '@/lib/countries';
 import { useCurrencyOptions } from '@/lib/currencies';
 import Select from "@/components/shared/Select";
 import { useLanguage } from "@/lib/i18n/language";
+import { useToast } from "@/lib/toast-context";
 
 const PROPERTY_API_URL = process.env.NEXT_PUBLIC_PROPERTY_API_URL || 'http://localhost:8081/api/property-service';
 
@@ -29,6 +30,7 @@ interface EditPropertyModalProps {
 export default function EditPropertyModal({ property, onClose }: EditPropertyModalProps) {
   const { t } = useLanguage();
   const { token } = useAuth();
+  const { showToast } = useToast();
   const [form, setForm] = useState(() => toFormState(property));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -83,17 +85,15 @@ export default function EditPropertyModal({ property, onClose }: EditPropertyMod
       if (phoneError) { setError(phoneError); return; }
     }
     setSaving(true);
-    // A new video goes up first; if that fails nothing else is saved. Removing the current one is sent as an empty videoUrl.
+    // A new video goes up first; if that fails the other changes are still saved and the current video stays. Removing the current one is sent as an empty videoUrl.
     let videoUrl: string | undefined;
+    let videoFailed = false;
     if (videoFile) {
       setUploadingVideo(true);
       try {
         videoUrl = await uploadMedia(videoFile, videoContentType(videoFile) as string, token);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : 'Could not upload the video. Please try again.');
-        setUploadingVideo(false);
-        setSaving(false);
-        return;
+      } catch {
+        videoFailed = true;
       }
       setUploadingVideo(false);
     } else if (videoRemoved && property.videoUrl) {
@@ -152,6 +152,7 @@ export default function EditPropertyModal({ property, onClose }: EditPropertyMod
 
     notifyPropertiesChanged();
     setSaving(false);
+    if (videoFailed) showToast(t('Your property was saved, but the video could not be uploaded. Edit the listing to add it.'), 'error');
     onClose();
   };
 
