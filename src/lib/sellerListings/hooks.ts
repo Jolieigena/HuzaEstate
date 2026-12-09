@@ -52,11 +52,21 @@ export function useAllPropertiesState(): PublicListings {
 
   useEffect(() => {
     let cancelled = false;
+    const page = (n: number) =>
+      fetch(`${PROPERTY_API_URL}/properties?limit=200&page=${n}`).then((res) => (res.ok ? res.json() : Promise.reject(new Error("failed to load properties"))));
     const load = () =>
-      fetch(`${PROPERTY_API_URL}/properties?limit=200`)
-        .then((res) => (res.ok ? res.json() : Promise.reject(new Error("failed to load properties"))))
-        .then((data) => {
-          lastListings = data.properties as Property[];
+      page(1)
+        .then(async (data) => {
+          let all = data.properties as Property[];
+          // The server answers at most 200 listings at a time: show the first 200 at once, then add the rest.
+          const pages = Math.ceil((Number(data.total) || 0) / 200);
+          if (pages > 1) {
+            if (!cancelled) setState({ properties: all, loaded: true, failed: false });
+            const rest = await Promise.all(Array.from({ length: pages - 1 }, (_, i) => page(i + 2)));
+            const seen = new Set<string>();
+            all = [all, ...rest.map((r) => r.properties as Property[])].flat().filter((p) => !seen.has(p.id) && !!seen.add(p.id));
+          }
+          lastListings = all;
           lastListingsAt = Date.now();
           if (!cancelled) setState({ properties: lastListings, loaded: true, failed: false });
         })

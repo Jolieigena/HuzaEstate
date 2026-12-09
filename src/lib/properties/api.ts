@@ -59,17 +59,27 @@ async function call<T>(path: string, init: { token?: string | null; method?: str
   }
 }
 
+const PAGE_SIZE = 200; // the most the server returns in one answer
+
+/** Every listing of a query: the first page, then the remaining pages together, so a list is not cut at one page. */
+async function callAllPages(path: string, token?: string | null) {
+  const first = await call<{ properties: Property[]; total: number }>(`${path}&limit=${PAGE_SIZE}&page=1`, { token });
+  if (!first.ok) return first;
+  const pages = Math.ceil((first.data.total ?? 0) / PAGE_SIZE);
+  if (pages <= 1) return { ok: true, data: first.data.properties } as const;
+  const rest = await Promise.all(Array.from({ length: pages - 1 }, (_, i) => call<{ properties: Property[] }>(`${path}&limit=${PAGE_SIZE}&page=${i + 2}`, { token })));
+  const failed = rest.find((r) => !r.ok);
+  if (failed && !failed.ok) return failed;
+  const seen = new Set<string>();
+  const data = [first.data.properties, ...rest.map((r) => (r.ok ? r.data.properties : []))].flat().filter((p) => !seen.has(p.id) && !!seen.add(p.id));
+  return { ok: true, data } as const;
+}
+
 export const PropertyApi = {
   /** The caller's own listings, in every status, including expired ones. */
-  mine: async (token: string) => {
-    const result = await call<{ properties: Property[] }>("/properties?mine=true&limit=200", { token });
-    return result.ok ? ({ ok: true, data: result.data.properties } as const) : result;
-  },
+  mine: (token: string) => callAllPages("/properties?mine=true", token),
   /** Administrators only: every listing on the platform. */
-  all: async (token: string, status?: PropertyStatus) => {
-    const result = await call<{ properties: Property[]; total: number }>(`/properties?all=true&limit=200${status ? `&status=${status}` : ""}`, { token });
-    return result.ok ? ({ ok: true, data: result.data.properties } as const) : result;
-  },
+  all: (token: string, status?: PropertyStatus) => callAllPages(`/properties?all=true${status ? `&status=${status}` : ""}`, token),
   /** One listing; the owner and administrators can also fetch it while it isn't public. */
   byId: async (id: string, token?: string | null) => {
     const result = await call<{ property: Property }>(`/properties/${encodeURIComponent(id)}`, { token });
