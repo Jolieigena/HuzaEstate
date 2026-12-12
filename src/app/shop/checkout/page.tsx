@@ -110,7 +110,7 @@ function Checkout() {
     setBusy(true);
     setError("");
     const result = await FurnitureApi.createOrder(token, {
-      items: cart.lines.map((l) => ({ productId: l.productId, variantId: l.variantId, quantity: l.quantity })),
+      items: cart.lines.map((l) => ({ productId: l.productId, variantId: l.variantId, quantity: l.quantity, name: l.name, ...(!l.variantId && l.request?.trim() ? { request: l.request.trim() } : {}) })),
       city: city.trim(),
       country: country || undefined,
       location: location ?? undefined,

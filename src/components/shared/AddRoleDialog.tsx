@@ -210,7 +210,13 @@ export default function AddRoleDialog({ open, onClose, roles }: { open: boolean;
     if (!token || saving || alreadyAsked || uploading) return;
     const found = problems();
     setFieldErrors(found);
-    if (Object.keys(found).length > 0) return;
+    setError("");
+    if (Object.keys(found).length > 0) {
+      // The first message can be above the part of the form on screen, so it is scrolled to.
+      const form = e.target as HTMLFormElement;
+      window.setTimeout(() => form.querySelector('[role="alert"]')?.scrollIntoView({ block: "center", behavior: "smooth" }), 0);
+      return;
+    }
     const details: RoleRequestDetails | undefined = !needsProfile
       ? undefined
       : role === "professional"
@@ -381,6 +387,11 @@ export default function AddRoleDialog({ open, onClose, roles }: { open: boolean;
           </label>
         </div>
 
+        {Object.values(fieldErrors).some(Boolean) && (
+          <p role="alert" className="mt-3 text-sm font-semibold text-red-600">
+            {t("Still missing")}: {Object.values(fieldErrors).filter(Boolean).join(" ")}
+          </p>
+        )}
         {alreadyAsked && <p className="mt-3 text-sm font-semibold text-amber-600">{t("Waiting for approval")}</p>}
         {error && (
           <p role="alert" className="mt-3 text-sm font-semibold text-red-600">

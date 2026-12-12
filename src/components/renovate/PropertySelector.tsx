@@ -30,6 +30,8 @@ export interface PropertySelectorInitial {
   budget: number | null;
   budgetCurrency: string;
   propertyType: PropertyType | "";
+  /** Set when the project started from inspiration: what the person described. */
+  inspiration?: string;
 }
 
 interface PropertySelectorProps {
@@ -38,7 +40,7 @@ interface PropertySelectorProps {
   /** Any property the person describes: what is being renovated, the photos (each tagged with the area it shows, as `relatedAreaId`
    *  holding the choice), and where it is. A choice is an area's key, or "custom:" and the words the person typed for something that
    *  is not in the list. It does not have to be one of theirs on the site. */
-  onRegister: (property: RenovationPropertyInfo, photos: UploadedFile[], areas: string[], style: RenovationStyle | null, budget: number | null, budgetCurrency: string) => void | Promise<void>;
+  onRegister: (property: RenovationPropertyInfo, photos: UploadedFile[], areas: string[], style: RenovationStyle | null, budget: number | null, budgetCurrency: string, inspiration?: string) => void | Promise<void>;
 }
 
 const inputClass = "w-full px-4 py-3 rounded-xl border border-slate-200 bg-white text-[15px] focus:outline-none focus:ring-4 focus:ring-[#2ec440]/15 focus:border-[#2ec440] transition";
@@ -57,6 +59,7 @@ export default function PropertySelector({ initial, onSelectOwned, onRegister }:
   const [budget, setBudget] = useState<number | null>(initial?.budget ?? null);
   const [budgetCurrency, setBudgetCurrency] = useState(initial?.budgetCurrency ?? "RWF");
   const [typeError, setTypeError] = useState("");
+  const [inspiration, setInspiration] = useState(initial?.inspiration);
   const [photoError, setPhotoError] = useState("");
   const [dragOver, setDragOver] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -104,7 +107,7 @@ export default function PropertySelector({ initial, onSelectOwned, onRegister }:
       {
         source: "registered",
         name: "My property",
-        imageUrl: photos[0]?.previewUrl ?? "/hero-house.jpg",
+        imageUrl: photos[0]?.previewUrl ?? "",
         propertyType: propertyType || null,
         ownershipStatus: null,
         address: "",
@@ -124,6 +127,7 @@ export default function PropertySelector({ initial, onSelectOwned, onRegister }:
       style || null,
       budget && budget > 0 ? budget : null,
       budgetCurrency,
+      inspiration,
     );
   };
 
@@ -132,6 +136,12 @@ export default function PropertySelector({ initial, onSelectOwned, onRegister }:
       <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight mb-8">What are you renovating?</h2>
 
       <form onSubmit={handleSubmit} className="rounded-3xl border border-slate-200 bg-white p-5 sm:p-8 shadow-sm">
+        {inspiration !== undefined && (
+          <label className="mb-8 block text-sm font-bold text-slate-700">
+            Your inspiration
+            <textarea className={`${inputClass} mt-2 font-normal`} rows={3} maxLength={1000} value={inspiration} onChange={(e) => setInspiration(e.target.value)} />
+          </label>
+        )}
         <p className="text-sm font-bold text-slate-700 mb-3">What do you want to renovate? <span className="text-red-500">*</span></p>
         <div className="flex flex-wrap gap-2" role="group" aria-label="What do you want to renovate?">
           {AREA_CHOICES.map((key) => {

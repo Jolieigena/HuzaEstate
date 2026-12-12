@@ -61,6 +61,11 @@ export default function StepReview({ assessment, uploads, onChangeUploads, photo
         <Row title="Style" onEdit={() => onEditStep("areas")}>
           {assessment.style.primaryStyle ? RENOVATION_STYLE_LABELS[assessment.style.primaryStyle] : "No style preference."}
         </Row>
+        {assessment.style.inspirationNote ? (
+          <Row title="Inspiration" onEdit={() => onEditStep("areas")}>
+            <span className="whitespace-pre-line">{assessment.style.inspirationNote}</span>
+          </Row>
+        ) : null}
         {budget ? (
           <Row title="Budget" onEdit={() => onEditStep("areas")}>
             {formatTyped(budget, assessment.budgetTimeline.currency)}

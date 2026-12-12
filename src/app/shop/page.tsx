@@ -81,8 +81,7 @@ function Catalog() {
   const brackets = useMemo(() => priceBracketsFor(money, USD_EDGES), [money]);
   const activeBracket = brackets.findIndex((b) => String(b.min ?? "") === minPrice && String(b.max ?? "") === maxPrice);
   const priced = minPrice !== "" || maxPrice !== "";
-  // A typed range: the boxes show while "Custom range" is chosen, or when the address holds a range that is not one of the ready-made ones.
-  const [customOpen, setCustomOpen] = useState(false);
+  // A typed range: the From and To boxes are always there, next to the ready-made ranges.
   const [draftMin, setDraftMin] = useState(minPrice);
   const [draftMax, setDraftMax] = useState(maxPrice);
   const [priceError, setPriceError] = useState("");
@@ -92,7 +91,7 @@ function Catalog() {
     setDraftMin(minPrice);
     setDraftMax(maxPrice);
   }, [minPrice, maxPrice]);
-  const customPrice = customOpen || (priced && activeBracket < 0);
+  const customPrice = priced && activeBracket < 0;
   const applyCustom = (low: string, high: string) => {
     setDraftMin(low);
     setDraftMax(high);
@@ -297,11 +296,7 @@ function Catalog() {
                 value={customPrice ? "custom" : activeBracket >= 0 ? String(activeBracket) : ""}
                 aria-label="Price"
                 onChange={(e) => {
-                  if (e.target.value === "custom") {
-                    setCustomOpen(true);
-                    return;
-                  }
-                  setCustomOpen(false);
+                  if (e.target.value === "custom") return;
                   setPriceError("");
                   const bracket = e.target.value === "" ? undefined : brackets[Number(e.target.value)];
                   setDraftMin(bracket?.min !== undefined ? String(bracket.min) : "");
@@ -315,11 +310,11 @@ function Catalog() {
                     {b.label}
                   </option>
                 ))}
-                <option value="custom">Custom range</option>
+                {customPrice && <option value="custom">Custom range</option>}
               </Select>
             </label>
-            {customPrice && (
               <div className="mt-2">
+                <p className="mb-1 normal-case tracking-normal text-slate-500">Or type your own range ({currency})</p>
                 <div className="flex items-center gap-2">
                   <input
                     inputMode="numeric"
@@ -339,9 +334,8 @@ function Catalog() {
                     className={`${selectClass} min-w-0 flex-1 normal-case tracking-normal ${priceError ? "!border-red-300" : ""}`}
                   />
                 </div>
-                {priceError && <p className="mt-1.5 text-xs font-bold normal-case tracking-normal text-red-600">{priceError}</p>}
+                {priceError && <p role="alert" className="mt-1.5 text-xs font-bold normal-case tracking-normal text-red-600">{priceError}</p>}
               </div>
-            )}
           </div>
           <label className={labelClass}>
             Currency

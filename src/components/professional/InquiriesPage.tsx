@@ -74,6 +74,11 @@ export default function InquiriesPage() {
                     ))}
                   </div>
                 )}
+                {replyingId !== inquiry.id && (
+                  <SecondaryButton className="mt-3 min-h-9 whitespace-nowrap px-3 py-1.5 text-xs" onClick={() => { setReplyingId(inquiry.id); setDraft(""); setReplyError(""); }}>
+                    {inquiry.replies?.length ? "Reply again" : `Reply to ${inquiry.name.split(" ")[0]}`}
+                  </SecondaryButton>
+                )}
                 {replyingId === inquiry.id && (
                   <div className="mt-3">
                     <textarea
@@ -113,9 +118,6 @@ export default function InquiriesPage() {
               <td className="px-6 py-4 text-xs text-slate-500">{formatDateTime(inquiry.createdAt)}</td>
               <td className="px-6 py-4">
                 <div className="flex flex-col items-start gap-2">
-                  <SecondaryButton className="min-h-9 px-3 py-1.5 text-xs" onClick={() => { setReplyingId(inquiry.id); setDraft(""); setReplyError(""); }}>
-                    Reply
-                  </SecondaryButton>
                   {!inquiry.read && (
                     <SecondaryButton className="min-h-9 px-3 py-1.5 text-xs" disabled={busyId === inquiry.id} onClick={() => markRead(inquiry)}>
                       Mark read

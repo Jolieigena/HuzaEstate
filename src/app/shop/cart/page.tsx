@@ -89,8 +89,17 @@ export default function CartPage() {
                         </Link>
                         {line.variantLabel && <p className="text-sm font-semibold text-slate-600">{line.variantLabel}</p>}
                         <p className="text-sm text-slate-500">{money.format(line.price, line.currency)} each</p>
-                        {line.wasPrice !== undefined && line.wasPrice !== line.price && <p className="text-xs font-bold text-amber-600">Price changed from {money.format(line.wasPrice, line.currency)}</p>}
-                        {line.available !== undefined && line.available <= 5 && <p className="text-xs font-bold text-amber-600">Only {line.available} left</p>}
+                        {line.wasPrice !== undefined && line.wasPrice !== line.price && <p className="text-xs font-bold text-amber-600">Price changed from {money.format(line.wasPrice, line.currency)} to {money.format(line.price, line.currency)}</p>}
+                        {!line.variantId && (
+                          <input
+                            className="mt-1.5 w-full max-w-xs rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs outline-none focus:border-[#2ec440]"
+                            placeholder="Size or type you need (optional)"
+                            aria-label={`Size or type needed for ${line.name}`}
+                            maxLength={120}
+                            value={line.request ?? ""}
+                            onChange={(e) => cart.setRequest(line.productId, e.target.value)}
+                          />
+                        )}
                         <div className="mt-2 flex items-center gap-3 text-xs font-bold">
                           <button
                             type="button"

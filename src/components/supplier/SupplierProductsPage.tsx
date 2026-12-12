@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import ImageDropArea from "@/components/shared/ImageDropArea";
 import { useEffect, useId, useRef, useState } from "react";
 import Dialog from "@/components/Dialog";
@@ -28,6 +29,8 @@ export default function SupplierProductsPage() {
   const [reload, setReload] = useState(0);
   // A paused shop is left out of the catalogue, so none of these products can be seen or ordered while it is.
   const [shopPaused, setShopPaused] = useState(false);
+  // A shop whose company profile is not finished is left out of the catalogue, however its products are marked.
+  const [profileIncomplete, setProfileIncomplete] = useState(false);
   const [opening, setOpening] = useState(false);
 
   useEffect(() => {
@@ -47,7 +50,9 @@ export default function SupplierProductsPage() {
     if (!isAuthReady || !token) return;
     let cancelled = false;
     SuppliersApi.getMine(token).then((result) => {
-      if (!cancelled && result.ok) setShopPaused(result.data.profile?.paused === true);
+      if (cancelled || !result.ok) return;
+      setShopPaused(result.data.profile?.paused === true);
+      setProfileIncomplete(!result.data.profile?.completedAt);
     });
     return () => {
       cancelled = true;
@@ -117,6 +122,19 @@ export default function SupplierProductsPage() {
           </button>
         </div>
       )}
+      {profileIncomplete && (
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-300 bg-amber-50 px-5 py-4">
+          <p className="font-black text-amber-800">{t("Buyers cannot see your products yet: finish your company profile.")}</p>
+          <Link href="/supplier/profile" className="inline-flex min-h-11 items-center rounded-xl bg-slate-900 px-4 text-sm font-bold text-white transition-colors hover:bg-[#2ec440]">
+            {t("Company profile")}
+          </Link>
+        </div>
+      )}
+      {(products ?? []).some((p) => p.status === "published" && p.review === "pending") && (
+        <p role="status" className="mb-5 rounded-2xl border border-amber-300 bg-amber-50 px-5 py-4 font-black text-amber-800">
+          {t("{count} of your products are waiting for review. Buyers see them once Huza Estate approves them, and you get a notification.", { count: (products ?? []).filter((p) => p.status === "published" && p.review === "pending").length })}
+        </p>
+      )}
       {error ? (
         <p className="rounded-xl border border-red-100 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">{error}</p>
       ) : products === null ? (
@@ -145,10 +163,12 @@ export default function SupplierProductsPage() {
                     <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${product.review === "rejected" ? "bg-red-50 text-red-700" : "bg-amber-50 text-amber-700"}`}>
                       {product.review === "pending" ? t("Waiting for review") : product.review === "changes_requested" ? t("Changes needed") : t("Not approved")}
                     </span>
+                  ) : profileIncomplete && product.status === "published" ? (
+                    <span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-700">{t("Hidden: profile not finished")}</span>
                   ) : shopPaused && product.status === "published" ? (
                     <span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-700">{t("Hidden: shop paused")}</span>
                   ) : (
-                    <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${product.status === "published" ? "bg-[#2ec440]/10 text-[#219b31]" : "bg-slate-100 text-slate-500"}`}>{product.status === "published" ? t("Published") : t("Draft")}</span>
+                    <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${product.status === "published" ? "bg-[#2ec440]/10 text-[#219b31]" : "bg-slate-100 text-slate-500"}`}>{product.status === "published" ? t("In the shop") : t("Draft")}</span>
                   )}
                 </div>
                 <h3 className="font-black text-slate-900">{product.name}</h3>

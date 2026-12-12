@@ -34,6 +34,7 @@ export default function ProductPage({ params }: { params: Promise<{ id: string }
   const [related, setRelated] = useState<Product[]>([]);
   const [active, setActive] = useState(0);
   const [quantity, setQuantity] = useState("1");
+  const [request, setRequest] = useState("");
   // What the buyer picked for each option, in the order of the product's options; empty until they pick (the first combination on sale shows).
   const [picked, setPicked] = useState<string[]>([]);
 
@@ -149,6 +150,19 @@ export default function ProductPage({ params }: { params: Promise<{ id: string }
 
           {(canBuy || hasOptions) && (
             <div className="mt-6 space-y-3">
+              {!hasOptions && (
+                <label className="block text-xs font-bold uppercase tracking-wide text-slate-500">
+                  Size or type you need
+                  <input
+                    className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-normal normal-case tracking-normal text-slate-800 outline-none focus:border-[#2ec440]"
+                    placeholder="For example: 25 mm elbow, or a queen size 160 x 200 cm"
+                    maxLength={120}
+                    value={request}
+                    onChange={(e) => setRequest(e.target.value)}
+                  />
+                  <span className="mt-1 block text-[11px] font-normal normal-case tracking-normal text-slate-400">Optional. The supplier sees it with your order.</span>
+                </label>
+              )}
               <div className="flex flex-wrap items-end gap-3">
                 {hasOptions &&
                   options.map((option, index) => (
@@ -189,7 +203,7 @@ export default function ProductPage({ params }: { params: Promise<{ id: string }
                 <button
                   type="button"
                   onClick={() => {
-                    cart.add(product, Number(quantity), variant);
+                    cart.add(product, Number(quantity), variant, hasOptions ? undefined : request);
                     showToast(`${product.name}${variant ? ` (${variant.label})` : ""} added to your cart.`);
                   }}
                   className="min-h-11 min-w-[9rem] flex-1 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-bold text-slate-800 transition-colors hover:border-[#2ec440] hover:text-[#219b31]"
@@ -202,7 +216,7 @@ export default function ProductPage({ params }: { params: Promise<{ id: string }
               <button
                 type="button"
                 onClick={() => {
-                  cart.add(product, Number(quantity), variant);
+                  cart.add(product, Number(quantity), variant, hasOptions ? undefined : request);
                   router.push("/shop/checkout");
                 }}
                 className="min-h-11 w-full rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-bold text-white shadow-lg transition-colors hover:bg-[#2ec440]"

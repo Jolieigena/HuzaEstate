@@ -40,7 +40,9 @@ export default function ProjectCard({ project, selecting = false, selected = fal
   const [deleteOpen, setDeleteOpen] = useState(false);
 
   const selectedConcept = project.concepts.find((c) => c.id === project.selectedConceptId);
-  const image = selectedConcept?.afterImage ?? project.property.imageUrl ?? "/hero-house.jpg";
+  // Only the person's own picture or the AI's: never a sample house. A temporary link saved by an older version cannot be shown.
+  const ownImage = selectedConcept?.afterImage ?? project.property.imageUrl;
+  const image = ownImage && ownImage !== "/hero-house.jpg" && !ownImage.startsWith("blob:") ? ownImage : "";
   const location = propertyLocationLabel(project);
   const progress = getProjectProgress(project);
   const action = primaryAction(project);
@@ -77,7 +79,11 @@ export default function ProjectCard({ project, selecting = false, selected = fal
         </button>
       )}
       <Link href={`/studio/renovate/${project.id}`} className="relative h-44 overflow-hidden block flex-shrink-0">
-        <Image src={image} alt="" fill className="object-cover group-hover:scale-105 transition-transform duration-500" sizes="(max-width: 768px) 100vw, 400px" />
+        {image ? (
+          <Image src={image} alt="" fill className="object-cover group-hover:scale-105 transition-transform duration-500" sizes="(max-width: 768px) 100vw, 400px" />
+        ) : (
+          <div className="flex h-full w-full items-center justify-center bg-slate-100 text-sm font-semibold text-slate-400">No photo added</div>
+        )}
         <div className="absolute top-3 left-3">
           <StatusBadge status={project.status} className="bg-white/95" />
         </div>

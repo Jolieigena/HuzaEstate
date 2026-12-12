@@ -9,7 +9,8 @@ import PropertySelector, { type PropertySelectorInitial } from "@/components/ren
 import { RenovationProjectService } from "@/lib/renovate/projectService";
 import { assessmentFromPrompt, newArea } from "@/lib/renovate/assessmentFromPrompt";
 import { analysePhotos, applyPhotoAnalysis } from "@/lib/renovate/photoAnalysis";
-import { RENOVATION_AREA_LABELS, RenovationAreaKey, RenovationCreationMode, RenovationProject, RenovationPropertyInfo, RenovationStyle, UploadedFile } from "@/lib/renovate/types";
+import Select from "@/components/shared/Select";
+import { RENOVATION_AREA_LABELS, RENOVATION_STYLE_LABELS, RenovationAreaKey, RenovationCreationMode, RenovationProject, RenovationPropertyInfo, RenovationStyle, UploadedFile } from "@/lib/renovate/types";
 import type { MyProperty } from "@/lib/myProperties";
 import { useToast } from "@/lib/toast-context";
 
@@ -44,7 +45,7 @@ const MODE_OPTIONS: ModeOption[] = [
     title: "Start from Inspiration",
     description: "Choose a renovation style or sample project and adapt it to your property.",
     bestFor: "You have a look in mind but aren't sure how to translate it into a plan for your specific property.",
-    requires: "Nothing to start — pick a style direction that's closest to what you want and refine it from there.",
+    requires: "A few words about the look you have in mind, and the style closest to it if one fits.",
     outputs: "A pre-filled style and area starting point you can adjust freely during the assessment.",
     changeable: "You can move to Huza AI or manual planning at any time.",
     icon: (
@@ -82,6 +83,7 @@ function initialFrom(project: RenovationProject): PropertySelectorInitial {
     style: a.style.primaryStyle ?? "",
     budget: a.budgetTimeline.targetBudget,
     budgetCurrency: a.budgetTimeline.currency,
+    inspiration: project.creationMode === "inspiration" ? (a.style.inspirationNote ?? "") : undefined,
     propertyType: project.property.source === "registered" ? (project.property.propertyType ?? "") : "",
   };
 }
@@ -108,6 +110,9 @@ function NewProjectContent() {
   const [name, setName] = useState(() => (fromSearch ? nameFromBrief(brief) : ""));
   const [description, setDescription] = useState(() => (fromSearch ? brief.slice(0, 500) : ""));
   const [error, setError] = useState("");
+  // Starting from inspiration asks what the look is.
+  const [lookError, setLookError] = useState("");
+  const [look, setLook] = useState<RenovationStyle | "">("");
   const [creating, setCreating] = useState(false);
   const [step, setStep] = useState<FlowStep>("mode");
   const [project, setProject] = useState<RenovationProject | null>(null);
@@ -150,11 +155,24 @@ function NewProjectContent() {
       setError("Give your project a name so you can find it later.");
       return;
     }
+    const inspired = selected.mode === "inspiration";
+    if (inspired && !description.trim()) {
+      setLookError("Describe the look you have in mind.");
+      return;
+    }
     setCreating(true);
     const created = RenovationProjectService.create({ name, description, creationMode: selected.mode });
     if (selected.mode === "ai" && description.trim()) RenovationProjectService.saveAssessment(created.id, assessmentFromPrompt(created.assessment, description), "Filled in from the description.");
+    if (inspired) {
+      const assessment = assessmentFromPrompt(created.assessment, description);
+      assessment.style.inspirationNote = description.trim();
+      if (look) assessment.style.primaryStyle = look;
+      RenovationProjectService.saveAssessment(created.id, assessment, "Described the inspiration.");
+    }
     RenovationProjectService.beginPropertySetup(created.id);
-    setProject(created);
+    const saved = RenovationProjectService.getById(created.id) ?? created;
+    setInitial(initialFrom(saved));
+    setProject(saved);
     setStep("property");
     setCreating(false);
     showToast("Renovation project created.");
@@ -196,7 +214,7 @@ function NewProjectContent() {
               showToast("Property selected.");
               goToAssessment(project.id);
             }}
-            onRegister={async (propertyInfo: RenovationPropertyInfo, photos: UploadedFile[], choices: string[], style: RenovationStyle | null, budget: number | null, budgetCurrency: string) => {
+            onRegister={async (propertyInfo: RenovationPropertyInfo, photos: UploadedFile[], choices: string[], style: RenovationStyle | null, budget: number | null, budgetCurrency: string, inspiration?: string) => {
               RenovationProjectService.registerProperty(project.id, propertyInfo);
               // What the person said they are renovating becomes the brief's areas, so the first step is already answered.
               const existing = RenovationProjectService.getById(project.id);
@@ -214,6 +232,7 @@ function NewProjectContent() {
                 });
                 assessment.areas = chosen;
                 if (style) assessment.style.primaryStyle = style;
+                if (inspiration !== undefined) assessment.style.inspirationNote = inspiration.trim();
                 if (budget) {
                   assessment.budgetTimeline.targetBudget = budget;
                   assessment.budgetTimeline.currency = budgetCurrency;
@@ -303,6 +322,8 @@ function NewProjectContent() {
                   setName("");
                   setDescription("");
                   setError("");
+                  setLook("");
+                  setLookError("");
                 }}
                 className="mt-auto w-full bg-slate-900 hover:bg-[#2ec440] text-white font-bold py-3 rounded-xl transition-colors shadow-sm"
               >
@@ -340,17 +361,35 @@ function NewProjectContent() {
             {error && <p className="text-red-600 text-sm font-semibold mb-3">{error}</p>}
 
             <label htmlFor="project-description" className="block text-sm font-bold text-slate-700 mb-2 mt-4">
-              {selected.mode === "ai" ? "What do you want to renovate?" : "Description"} <span className="text-slate-400 font-medium">(optional)</span>
+              {selected.mode === "inspiration" ? <>Describe your inspiration <span className="text-red-500">*</span></> : <>What do you want to renovate? <span className="text-slate-400 font-medium">(optional)</span></>}
             </label>
             <textarea
               id="project-description"
               value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              rows={selected.mode === "ai" ? 5 : 3}
+              onChange={(e) => {
+                setDescription(e.target.value);
+                setLookError("");
+              }}
+              aria-invalid={Boolean(lookError)}
+              rows={5}
               maxLength={1000}
-              placeholder={selected.mode === "ai" ? "e.g. Open up the kitchen, add more natural light and keep the wooden floor. Keep the budget modest." : "A short note to help you recognise this project later."}
+              placeholder={selected.mode === "inspiration" ? "e.g. The calm look of a hotel lobby: warm wood, stone, soft hidden lighting and a few large plants." : "e.g. Open up the kitchen, add more natural light and keep the wooden floor. Keep the budget modest."}
               className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#2ec440]/20 focus:border-[#2ec440] transition-colors resize-none"
             />
+            {lookError && <p role="alert" className="mt-1 text-red-600 text-sm font-semibold">{lookError}</p>}
+            {selected.mode === "inspiration" && (
+              <label className="mt-4 block text-sm font-bold text-slate-700">
+                Closest style <span className="text-slate-400 font-medium">(optional)</span>
+                <Select className="mt-2 w-full px-4 py-3 rounded-xl border border-slate-200 bg-white font-normal" value={look} onChange={(e) => setLook(e.target.value as RenovationStyle | "")}>
+                  <option value="">Not sure</option>
+                  {(Object.entries(RENOVATION_STYLE_LABELS) as [RenovationStyle, string][]).map(([key, label]) => (
+                    <option key={key} value={key}>
+                      {label}
+                    </option>
+                  ))}
+                </Select>
+              </label>
+            )}
 
             <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-3 mt-6">
               <button type="button" onClick={() => setSelected(null)} className="px-5 py-3 rounded-xl border border-slate-200 text-slate-700 font-semibold hover:bg-slate-50 transition-colors">

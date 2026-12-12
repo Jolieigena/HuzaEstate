@@ -72,7 +72,7 @@ export async function redesignRooms(token: string, project: RenovationProject, c
         return { ...before, afterImage: await shrinkPicture(outcome.result.imageUrl) };
       }
       if (!own) return null;
-      const outcome = await previewRenovation(token, { photos: [own], room, style, wish: [DEFAULT_WISH, area.desiredOutcome].filter(Boolean).join(" "), roomLabel });
+      const outcome = await previewRenovation(token, { photos: [own], room, style, wish: [project.assessment.style.inspirationNote ? `Follow this inspiration: ${project.assessment.style.inspirationNote.slice(0, 400)}.` : "", DEFAULT_WISH, area.desiredOutcome].filter(Boolean).join(" "), roomLabel });
       if (!outcome.ok) {
         error = error || outcome.error;
         return null;

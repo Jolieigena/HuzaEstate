@@ -26,6 +26,8 @@ export interface BasketLine {
   wasPrice?: number;
   /** How many the supplier has, when they keep count: the basket never holds more than this. */
   available?: number;
+  /** For a product without ready-made options: the size or type the buyer says they need, sent to the supplier with the order. */
+  request?: string;
 }
 
 /** Two lines are the same line when they are the same product and the same option combination. */
@@ -73,7 +75,7 @@ export function useBasket() {
   const raw = useSyncExternalStore(subscribe, read, () => "[]");
   const lines = useMemo(() => parse(raw), [raw]);
 
-  const add = useCallback((product: Product, quantity = 1, variant?: ProductVariant) => {
+  const add = useCallback((product: Product, quantity = 1, variant?: ProductVariant, request?: string) => {
     const current = parse(read());
     const existing = current.find((l) => same(l, product.id, variant?.id));
     const left = variant ? variant.quantity : product.stock === "in_stock" ? product.quantity : undefined;
@@ -81,6 +83,7 @@ export function useBasket() {
     if (existing) {
       existing.quantity = Math.min(existing.quantity + quantity, MAX_QUANTITY, cap);
       if (left !== undefined) existing.available = left;
+      if (request?.trim()) existing.request = request.trim();
     } else
       current.push({
         productId: product.id,
@@ -93,6 +96,7 @@ export function useBasket() {
         supplierName: product.supplier?.companyName ?? "Supplier",
         quantity: Math.min(quantity, MAX_QUANTITY, cap),
         ...(left !== undefined ? { available: left } : {}),
+        ...(request?.trim() ? { request: request.trim() } : {}),
       });
     write(current);
   }, []);
@@ -110,15 +114,19 @@ export function useBasket() {
     write(parse(read()).map((l) => (same(l, productId, variantId) ? { ...l, quantity: Math.min(Math.max(quantity, 1), MAX_QUANTITY, l.available !== undefined ? Math.max(l.available, 1) : MAX_QUANTITY) } : l)));
   }, []);
 
+  const setRequest = useCallback((productId: string, request: string) => {
+    write(parse(read()).map((l) => (same(l, productId) ? { ...l, request: request.slice(0, 120) } : l)));
+  }, []);
+
   // The supplier may have changed a price since the item went into the basket: the line takes the real price and remembers the old one.
-  const updatePrices = useCallback((current: { productId: string; variantId?: string; unitPrice: number }[]) => {
+  const updatePrices = useCallback((current: { productId: string; variantId?: string; unitPrice: number; available?: number }[]) => {
     const lines = parse(read());
     let changed = false;
     const next = lines.map((l) => {
       const fresh = current.find((c) => c.productId === l.productId && (c.variantId ?? "") === (l.variantId ?? ""));
-      if (!fresh || fresh.unitPrice === l.price) return l;
+      if (!fresh || (fresh.unitPrice === l.price && fresh.available === l.available)) return l;
       changed = true;
-      return { ...l, wasPrice: l.wasPrice ?? l.price, price: fresh.unitPrice };
+      return { ...l, available: fresh.available, ...(fresh.unitPrice === l.price ? {} : { wasPrice: l.wasPrice ?? l.price, price: fresh.unitPrice }) };
     });
     if (changed) write(next);
   }, []);
@@ -127,5 +135,5 @@ export function useBasket() {
   const clear = useCallback(() => write([]), []);
 
   const count = lines.reduce((sum, l) => sum + l.quantity, 0);
-  return { lines, count, add, addLine, setQuantity, updatePrices, remove, clear };
+  return { lines, count, add, addLine, setQuantity, setRequest, updatePrices, remove, clear };
 }

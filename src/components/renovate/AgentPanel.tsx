@@ -1,5 +1,7 @@
 "use client";
 
+import { readPhoto } from "@/lib/renovate/readPhoto";
+
 import ImageDropArea from "@/components/shared/ImageDropArea";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -190,16 +192,19 @@ export default function AgentPanel({ project }: { project: RenovationProject }) 
     send(lastPrompt);
   };
 
-  const handleAttach = (fileList: FileList | File[] | null) => {
+  const handleAttach = async (fileList: FileList | File[] | null) => {
     if (!fileList || fileList.length === 0) return;
-    const attachments: AgentAttachment[] = Array.from(fileList)
-      .slice(0, 4)
-      .map((file) => ({
-        id: newId("att"),
-        name: file.name,
-        kind: /plan|sketch/i.test(file.name) ? "floor_plan" : "photo",
-        previewUrl: file.type.startsWith("image/") ? URL.createObjectURL(file) : undefined,
-      }));
+    // Pictures are kept as data addresses, so they show on the person's other devices too.
+    const attachments: AgentAttachment[] = await Promise.all(
+      Array.from(fileList)
+        .slice(0, 4)
+        .map(async (file) => ({
+          id: newId("att"),
+          name: file.name,
+          kind: /plan|sketch/i.test(file.name) ? ("floor_plan" as const) : ("photo" as const),
+          previewUrl: file.type.startsWith("image/") ? (await readPhoto(file))?.previewUrl : undefined,
+        })),
+    );
     setPendingAttachments((prev) => [...prev, ...attachments]);
   };
 

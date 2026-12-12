@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { FileCategory, UploadedFile } from "@/lib/build/types";
 import { formatBytes } from "@/lib/build/format";
 import { newId } from "@/lib/build/factory";
+import { readPhoto } from "@/lib/renovate/readPhoto";
 import { useImagePaste } from "@/lib/useImageDrop";
 
 const ALLOWED_EXTENSIONS = ["pdf", "png", "jpg", "jpeg", "webp"];
@@ -37,34 +38,36 @@ interface FileUploadListProps {
 }
 
 /**
- * Reusable drag-and-drop / file-picker upload control. This is a prototype:
- * files are never sent to a server. Only file metadata plus a local, safe
- * blob preview URL (via URL.createObjectURL) are stored, and everything
- * disappears when the browser tab is closed. A production build would
- * upload to secure server-side storage instead.
+ * Reusable drag-and-drop / file-picker upload control. Pictures are kept with the project as small JPEG data addresses, so they
+ * are still there after a reload and on the person's other devices; other files keep only their details.
  */
 export default function FileUploadList({ files, onChange, category, uploadedBy = "You", helperText }: FileUploadListProps) {
   const [dragOver, setDragOver] = useState(false);
   const [error, setError] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const addFiles = (fileList: FileList | File[] | null) => {
+  const addFiles = async (fileList: FileList | File[] | null) => {
     if (!fileList || fileList.length === 0) return;
     setError("");
     const accepted: UploadedFile[] = [];
     const rejected: string[] = [];
 
-    Array.from(fileList).forEach((file) => {
+    for (const file of Array.from(fileList)) {
       const ext = extensionOf(file.name);
       if (!ALLOWED_EXTENSIONS.includes(ext)) {
         rejected.push(`${file.name} (unsupported type)`);
-        return;
+        continue;
       }
       if (file.size > MAX_SIZE_BYTES) {
         rejected.push(`${file.name} (too large)`);
-        return;
+        continue;
       }
-      const previewUrl = file.type.startsWith("image/") ? URL.createObjectURL(file) : undefined;
+      const isPicture = file.type.startsWith("image/");
+      const previewUrl = isPicture ? (await readPhoto(file))?.previewUrl : undefined;
+      if (isPicture && !previewUrl) {
+        rejected.push(`${file.name} (could not be read as a picture)`);
+        continue;
+      }
       accepted.push({
         id: newId("file"),
         name: file.name,
@@ -76,7 +79,7 @@ export default function FileUploadList({ files, onChange, category, uploadedBy =
         uploadedAt: new Date().toISOString(),
         uploadedBy,
       });
-    });
+    }
 
     if (rejected.length) setError(`Couldn't add: ${rejected.join(", ")}. Allowed types: PDF, PNG, JPG, JPEG, WEBP (max 15MB).`);
     if (accepted.length) onChange([...files, ...accepted]);

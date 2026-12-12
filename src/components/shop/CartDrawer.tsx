@@ -6,6 +6,8 @@ import { createPortal } from "react-dom";
 import { lineKey, useBasket } from "@/lib/furniture/basket";
 import QuantityInput from "@/components/shop/QuantityInput";
 import { useDisplayCurrency } from "@/lib/currency/display";
+import { useAuth } from "@/lib/auth-context";
+import { useQuote } from "@/lib/furniture/useQuote";
 
 const noop = () => () => {};
 const useIsClient = () => useSyncExternalStore(noop, () => true, () => false);
@@ -14,6 +16,13 @@ const useIsClient = () => useSyncExternalStore(noop, () => true, () => false);
 export default function CartDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
   const money = useDisplayCurrency();
   const cart = useBasket();
+  const { token } = useAuth();
+  // Asked while the panel is open: today's prices and stock, and why something can no longer be ordered.
+  const { problem, lines: freshLines } = useQuote(open ? cart.lines : [], token);
+  const { updatePrices } = cart;
+  useEffect(() => {
+    if (freshLines.length) updatePrices(freshLines);
+  }, [freshLines, updatePrices]);
   const isClient = useIsClient();
   const panel = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
@@ -79,8 +88,9 @@ export default function CartDrawer({ open, onClose }: { open: boolean; onClose: 
                     {line.variantLabel && <p className="truncate text-xs font-semibold text-slate-600">{line.variantLabel}</p>}
                     <p className="truncate text-xs text-slate-400">{line.supplierName}</p>
                     <p className="mt-1 text-sm font-semibold text-slate-800">{money.format(line.price * line.quantity, line.currency)}</p>
-                    <div className="mt-2 flex items-center gap-2">
-                      <QuantityInput compact label={`Quantity of ${line.name}`} value={line.quantity} onChange={(n) => cart.setQuantity(line.productId, n, line.variantId)} />
+                    {line.wasPrice !== undefined && line.wasPrice !== line.price && <p className="text-xs font-bold text-amber-600">Price changed from {money.format(line.wasPrice, line.currency)} to {money.format(line.price, line.currency)} each</p>}
+                    <div className="mt-2 flex items-start gap-2">
+                      <QuantityInput compact label={`Quantity of ${line.name}`} value={line.quantity} max={line.available} onChange={(n) => cart.setQuantity(line.productId, n, line.variantId)} />
                       <button type="button" onClick={() => cart.remove(line.productId, line.variantId)} className="ml-auto text-xs font-bold text-red-600 hover:text-red-800">
                         Remove
                       </button>
@@ -96,6 +106,7 @@ export default function CartDrawer({ open, onClose }: { open: boolean; onClose: 
                   <span className="text-lg font-black text-slate-900">{text}</span>
                 </div>
               ))}
+              {problem && <p role="alert" className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-800">{problem}</p>}
               <Link href="/shop/checkout" onClick={onClose} className="mt-4 flex min-h-11 w-full items-center justify-center rounded-xl bg-slate-900 px-4 text-sm font-bold text-white shadow-lg transition-colors hover:bg-[#2ec440]">
                 Checkout
               </Link>

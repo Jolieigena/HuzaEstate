@@ -109,6 +109,8 @@ export default function ProfessionalProfileForm() {
   const [loaded, setLoaded] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  // Shown beside each required field once a save was tried.
+  const [triedToSave, setTriedToSave] = useState(false);
   const [kind, setKind] = useState<string | undefined>(undefined);
   const [photoUrl, setPhotoUrl] = useState<string | undefined>(undefined);
   const [coverUrl, setCoverUrl] = useState<string | undefined>(undefined);
@@ -355,13 +357,29 @@ export default function ProfessionalProfileForm() {
     if (profileSaved) void persist({ portfolio: next }, "Project removed.");
   };
 
+  const missing = {
+    displayName: displayName.trim() ? "" : "Enter your display name.",
+    specialisations: specialisations.length > 0 ? "" : "Choose at least one specialisation.",
+    years: Number(yearsExperience) >= 1 ? "" : "Enter your years of experience (1 or more).",
+    bio: bio.trim().length >= 50 ? "" : "Write at least 50 characters about yourself and your work.",
+    phone: phone.trim() ? "" : "Enter your phone number.",
+    city: city.trim() ? "" : "Enter your city.",
+  };
+  const fieldProblem = (key: keyof typeof missing) =>
+    triedToSave && missing[key] ? (
+      <span role="alert" data-missing className="mt-1 block text-xs font-semibold text-red-600">
+        {missing[key]}
+      </span>
+    ) : null;
+
   // Saves the whole profile. `overrides` carries a services or projects list that was just changed, since
   // the state update for it has not landed yet when this runs.
   const persist = async (overrides?: { services?: ServiceOfferingInput[]; portfolio?: PortfolioItemInput[] }, message = "Profile updated.") => {
     if (!token || saving) return;
-    // The same two requirements the server holds every profile to.
-    const problem = !(Number(yearsExperience) >= 1) ? "Enter your years of experience (1 or more)." : bio.trim().length < 50 ? "Write at least 50 characters about yourself and your work." : "";
+    setTriedToSave(true);
+    const problem = Object.values(missing).filter(Boolean).join(" ");
     if (problem) {
+      window.setTimeout(() => document.querySelector("[data-missing]")?.scrollIntoView({ block: "center", behavior: "smooth" }), 0);
       setError(problem);
       showToast(problem, "error");
       return;
@@ -468,8 +486,8 @@ export default function ProfessionalProfileForm() {
 
           <Section id="details" step={1} title="About you">
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Display name"><input className={fieldClass} value={displayName} onChange={(e) => setDisplayName(e.target.value)} /></Field>
-              <Field label="Years of experience"><input type="number" min={1} max={80} className={fieldClass} value={yearsExperience} onChange={(e) => setYearsExperience(e.target.value)} /></Field>
+              <Field label="Display name"><input className={fieldClass} value={displayName} onChange={(e) => setDisplayName(e.target.value)} />{fieldProblem("displayName")}</Field>
+              <Field label="Years of experience"><input type="number" min={1} max={80} className={fieldClass} value={yearsExperience} onChange={(e) => setYearsExperience(e.target.value)} />{fieldProblem("years")}</Field>
               <div className="text-sm font-bold text-slate-700 sm:col-span-2">
                 <span id="specialisations-label">Specialisations</span>
                 <div className="mt-1.5">
@@ -482,17 +500,19 @@ export default function ProfessionalProfileForm() {
                     ariaLabel="Specialisations"
                   />
                 </div>
+                {fieldProblem("specialisations")}
               </div>
               <Field label="Professional biography" className="sm:col-span-2">
                 <textarea className={`${fieldClass} min-h-32`} value={bio} onChange={(e) => setBio(e.target.value)} />
+                {fieldProblem("bio")}
               </Field>
             </div>
           </Section>
 
           <Section id="contact" step={2} title="Contact & location">
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Phone"><input className={fieldClass} value={phone} onChange={(e) => setPhone(e.target.value)} /></Field>
-              <Field label="City"><input className={fieldClass} value={city} onChange={(e) => setCity(e.target.value)} /></Field>
+              <Field label="Phone"><input className={fieldClass} value={phone} onChange={(e) => setPhone(e.target.value)} />{fieldProblem("phone")}</Field>
+              <Field label="City"><input className={fieldClass} value={city} onChange={(e) => setCity(e.target.value)} />{fieldProblem("city")}</Field>
               <ReadOnlyField label="Country" value={country || "Not set"} />
               {district && <ReadOnlyField label="District" value={district} />}
             </div>

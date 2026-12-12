@@ -344,6 +344,8 @@ export interface StylePreferences {
   maintenancePreference: string;
   localMaterialPreference: boolean;
   inspirationFileIds: string[];
+  /** The look the person described when starting from inspiration. */
+  inspirationNote?: string;
 }
 
 // ---------------------------------------------------------------------------
