@@ -176,6 +176,10 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
+// The iOS app is a buyer app: seller accounts cannot sign in there (web and Android are unchanged).
+const IOS_SELLER_BLOCKED_MESSAGE = "Seller accounts can't sign in to the app. Please use huzaestate.com in your browser.";
+const isIosAppBrowser = () => typeof navigator !== "undefined" && navigator.userAgent.includes("HuzaEstateApp") && !navigator.userAgent.includes("Android");
+const blockedInIosApp = (account: { roles?: string[] } | null | undefined) => isIosAppBrowser() && !!account?.roles?.includes("seller_manager");
 const TOKEN_STORAGE_KEY = "huzaestate_token";
 const ROLE_STORAGE_KEY = "huzaestate_active_role";
 
@@ -262,6 +266,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (!res.ok) throw new Error("unauthenticated");
         const data = await res.json();
         // A fresh token comes back when the account's roles changed since this one was issued.
+        if (blockedInIosApp(data.account as Account)) throw new Error("seller blocked in iOS app");
         applySession((data.token as string | undefined) ?? (storedToken as string), data.account as Account);
       } catch {
         // The stored session no longer works: the person signs in again.
@@ -314,6 +319,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const data = await res.json();
       if (data.confirmEmail) return { ok: true, confirmEmail: true, email: String(data.email || input.email), emailSent: data.emailSent !== false };
       const nextAccount = data.account as Account;
+      if (blockedInIosApp(nextAccount)) return { ok: false, error: IOS_SELLER_BLOCKED_MESSAGE };
       applySession(data.token as string, nextAccount);
       return { ok: true, account: nextAccount, token: data.token as string };
     } catch {
@@ -331,6 +337,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!res.ok) return { ok: false, ...(await parseError(res)) };
       const data = await res.json();
       const nextAccount = data.account as Account;
+      if (blockedInIosApp(nextAccount)) return { ok: false, error: IOS_SELLER_BLOCKED_MESSAGE };
       applySession(data.token as string, nextAccount);
       return { ok: true, account: nextAccount, token: data.token as string };
     } catch {
@@ -348,6 +355,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!res.ok) return { ok: false, error: await parseErrorMessage(res) };
       const data = await res.json();
       const nextAccount = data.account as Account;
+      if (blockedInIosApp(nextAccount)) return { ok: false, error: IOS_SELLER_BLOCKED_MESSAGE };
       applySession(data.token as string, nextAccount);
       return { ok: true, account: nextAccount, token: data.token as string };
     } catch {
@@ -369,6 +377,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       const data = await res.json();
       const nextAccount = data.account as Account;
+      if (blockedInIosApp(nextAccount)) return { ok: false, error: IOS_SELLER_BLOCKED_MESSAGE };
       applySession(data.token as string, nextAccount);
       return { ok: true, account: nextAccount, token: data.token as string };
     } catch {
@@ -395,6 +404,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       const data = await res.json();
       const nextAccount = data.account as Account;
+      if (blockedInIosApp(nextAccount)) return { ok: false, error: IOS_SELLER_BLOCKED_MESSAGE };
       applySession(data.token as string, nextAccount);
       return { ok: true, account: nextAccount, token: data.token as string };
     } catch {
@@ -441,6 +451,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!res.ok) return null;
       const data = await res.json();
       const nextAccount = data.account as Account;
+      if (blockedInIosApp(nextAccount)) return null;
       applySession((data.token as string | undefined) ?? sessionToken, nextAccount);
       return nextAccount;
     } catch {
