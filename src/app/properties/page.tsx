@@ -118,6 +118,27 @@ function SuggestInput({ value, onChange, options, placeholder, widthClass, clear
 
 const STATUS_OPTIONS = ['For Sale', 'For Rent'];
 
+// ─── filters kept for the Back button ─────────────────────────────────────────
+
+// Opening a home and coming Back used to show the list with every filter cleared, because the page starts again from nothing.
+// The filters are kept for the tab (sessionStorage) and put back only when the visitor arrives by going Back/Forward, which
+// fires "popstate" just before the page is shown. Opening the list from a menu or link still starts clean.
+const FILTERS_KEY = 'huzaestate.propertyFilters';
+const SCROLL_KEY = 'huzaestate.propertyScroll';
+let lastPopAt = 0;
+// What was kept, read at the moment of going Back, before the page starts again and saves its own empty filters over it.
+let poppedFilters: string | null = null;
+let poppedScroll = 0;
+if (typeof window !== 'undefined') {
+  window.addEventListener('popstate', () => {
+    lastPopAt = Date.now();
+    try {
+      poppedFilters = window.sessionStorage.getItem(FILTERS_KEY);
+      poppedScroll = Number(window.sessionStorage.getItem(SCROLL_KEY)) || 0;
+    } catch { poppedFilters = null; poppedScroll = 0; }
+  });
+}
+
 // ─── main page ────────────────────────────────────────────────────────────────
 
 function PropertiesContent() {
@@ -335,6 +356,57 @@ function PropertiesContent() {
     const hasListings = visibleProperties.some((p) => getPropertyCountry(p).code === currentCountry.code);
     setSelectedCountryCodes(hasListings ? [currentCountry.code] : []);
   }, [currentCountry, listingsLoaded, visibleProperties]);
+
+  // Put the filters (and the place in the list) back when the visitor came Back from a home. Before the saving effect below, so
+  // the first save of a page that opens fresh does not hide what was kept.
+  const pendingScroll = useRef<number | null>(null);
+  useEffect(() => {
+    if (Date.now() - lastPopAt > 5000) return;
+    try {
+      const raw = poppedFilters;
+      if (!raw) return;
+      const s = JSON.parse(raw);
+      if (s.query !== query) return;
+      /* eslint-disable react-hooks/set-state-in-effect -- the page has to start with the same empty filters as the server render, so the kept ones are put back once it is on screen */
+      setSearchTerm(s.searchTerm ?? ''); setStatusInput(s.statusInput ?? ''); setSelectedTypeLabels(s.selectedTypeLabels ?? []);
+      setBedsInput(s.bedsInput ?? ''); setBathsInput(s.bathsInput ?? ''); setCustomMinPrice(s.customMinPrice ?? ''); setCustomMaxPrice(s.customMaxPrice ?? '');
+      setMinSqm(s.minSqm ?? ''); setMaxSqm(s.maxSqm ?? ''); setCityInput(s.cityInput ?? ''); setKeywordsInput(s.keywordsInput ?? '');
+      setSelectedCountryCodes(s.selectedCountryCodes ?? []); setRegion(s.region ?? ''); setAiFilters(s.aiFilters ?? null);
+      setSortBy(s.sortBy ?? 'default'); setTopPicksOnly(!!s.topPicksOnly); setInstallmentsOnly(!!s.installmentsOnly);
+      if (s.countryTouched) countryTouched.current = true;
+      const y = poppedScroll;
+      /* eslint-enable react-hooks/set-state-in-effect */
+      if (y > 0) pendingScroll.current = y;
+    } catch { /* an unreadable copy is the same as none */ }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    try {
+      window.sessionStorage.setItem(FILTERS_KEY, JSON.stringify({
+        query, searchTerm, statusInput, selectedTypeLabels, bedsInput, bathsInput, customMinPrice, customMaxPrice, minSqm, maxSqm,
+        cityInput, keywordsInput, selectedCountryCodes, region, aiFilters, sortBy, topPicksOnly, installmentsOnly, countryTouched: countryTouched.current,
+      }));
+    } catch { /* storage full or blocked: the filters just are not kept */ }
+  }, [query, searchTerm, statusInput, selectedTypeLabels, bedsInput, bathsInput, customMinPrice, customMaxPrice, minSqm, maxSqm,
+    cityInput, keywordsInput, selectedCountryCodes, region, aiFilters, sortBy, topPicksOnly, installmentsOnly]);
+
+  // Remember how far down the list the visitor is, and return there once the listings are back on the page.
+  useEffect(() => {
+    let frame = 0;
+    const save = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => { try { window.sessionStorage.setItem(SCROLL_KEY, String(Math.round(window.scrollY))); } catch { /* ignore */ } });
+    };
+    window.addEventListener('scroll', save, { passive: true });
+    return () => { cancelAnimationFrame(frame); window.removeEventListener('scroll', save); };
+  }, []);
+  useEffect(() => {
+    if (pendingScroll.current === null || !listingsLoaded) return;
+    const y = pendingScroll.current;
+    pendingScroll.current = null;
+    requestAnimationFrame(() => requestAnimationFrame(() => window.scrollTo(0, y)));
+  }, [listingsLoaded, visibleProperties]);
 
   // The same test for our own listings and for the US homes shown under them, so every filter applies to both.
   const matchesFilters = (p: Property): boolean => {
