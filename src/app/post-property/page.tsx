@@ -28,6 +28,7 @@ import { useToast } from '@/lib/toast-context';
 import { useLanguage } from '@/lib/i18n/language';
 import Select from "@/components/shared/Select";
 import { formatPlace } from "@/lib/properties/place";
+import { IosOwnerGate } from "@/components/OwnerToolsNotice";
 
 const PROPERTY_API_URL = process.env.NEXT_PUBLIC_PROPERTY_API_URL || 'http://localhost:8081/api/property-service';
 
@@ -688,12 +689,20 @@ function PostPropertyForm() {
   );
 }
 
-export default function PostPropertyPage() {
+function PostPropertyContent() {
   return (
     <RequireAuth>
       <Suspense fallback={null}>
         <PostPropertyForm />
       </Suspense>
     </RequireAuth>
+  );
+}
+
+export default function PostPropertyPage() {
+  return (
+    <IosOwnerGate>
+      <PostPropertyContent />
+    </IosOwnerGate>
   );
 }

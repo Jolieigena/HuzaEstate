@@ -5,9 +5,10 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import PricingCards from '@/components/postingPlans/PricingCards';
 import { SUPPLIER_CATEGORIES } from '@/lib/suppliers/api';
+import { IosOwnerGate } from '@/components/OwnerToolsNotice';
 import { useIsNativeIosApp } from '@/lib/nativeApp';
 
-export default function SellPage() {
+function SellPageContent() {
   const router = useRouter();
   // The iPhone app does not sell plans (App Store rule 3.1.1), so the plans section is left out there.
   const iosApp = useIsNativeIosApp();
@@ -99,5 +100,13 @@ export default function SellPage() {
         </div>
       </section>
     </div>
+  );
+}
+
+export default function SellPage() {
+  return (
+    <IosOwnerGate>
+      <SellPageContent />
+    </IosOwnerGate>
   );
 }

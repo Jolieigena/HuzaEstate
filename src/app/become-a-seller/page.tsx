@@ -20,6 +20,7 @@ import Select from "@/components/shared/Select";
 import { useLanguage } from '@/lib/i18n/language';
 import { useIsNativeIosApp } from '@/lib/nativeApp';
 import CheckYourEmail from '@/components/auth/CheckYourEmail';
+import { IosOwnerGate } from "@/components/OwnerToolsNotice";
 
 function isPlanTier(value: string | null): value is PlanTier {
   return value === 'free' || value === 'silver' || value === 'gold' || value === 'diamond';
@@ -420,8 +421,10 @@ function BecomeASellerFallback() {
 
 export default function BecomeASellerPage() {
   return (
-    <Suspense fallback={<BecomeASellerFallback />}>
-      <BecomeASellerForm />
-    </Suspense>
+    <IosOwnerGate>
+      <Suspense fallback={<BecomeASellerFallback />}>
+        <BecomeASellerForm />
+      </Suspense>
+    </IosOwnerGate>
   );
 }

@@ -5,6 +5,7 @@ import { Logo } from './Logo';
 import { useLanguage } from '@/lib/i18n/language';
 import LanguagePicker from './LanguagePicker';
 import { useMenu, useSiteSettings, type MenuId } from '@/lib/menus/menus';
+import { useIsNativeIosApp } from '@/lib/nativeApp';
 
 // Real handles/URLs pending — update these hrefs once each account exists.
 const SOCIAL_LINKS = [
@@ -85,11 +86,14 @@ function FooterColumn({ group }: { group: (typeof FOOTER_LINKS)[number] }) {
   const { t } = useLanguage();
   const site = useSiteSettings();
   const heading = site?.headings?.[group.id.replace('footer-', '') as 'explore' | 'company' | 'account'] || t(group.heading);
-  const links = useMenu(
+  const allLinks = useMenu(
     group.id,
     group.links.map(link => ({ ...link, key: link.href })),
     { custom: e => ({ key: e.key, href: e.href ?? '/', label: e.label }) },
   );
+  // The iOS app has no seller tools: no Sell or Post a property links there.
+  const iosApp = useIsNativeIosApp();
+  const links = iosApp ? allLinks.filter(link => link.href !== '/sell' && link.href !== '/post-property') : allLinks;
   return (
     <div>
       <h3 className="text-sm font-bold text-white uppercase tracking-wider mb-4">

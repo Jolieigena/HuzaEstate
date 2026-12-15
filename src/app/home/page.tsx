@@ -10,6 +10,7 @@ import { sortPromotedFirst } from "@/lib/promotion/types";
 import Link from "next/link";
 import Image from "next/image";
 import { useLanguage } from "@/lib/i18n/language";
+import { useIsNativeIosApp } from "@/lib/nativeApp";
 
 const QUICK_ACTIONS = [
   {
@@ -37,6 +38,9 @@ const QUICK_ACTIONS = [
 
 export default function Home() {
   const { t } = useLanguage();
+  // The iOS app has no seller tools, so no "Advertise your property" card there.
+  const iosApp = useIsNativeIosApp();
+  const quickActions = iosApp ? QUICK_ACTIONS.filter((action) => action.href !== "/sell") : QUICK_ACTIONS;
   const { properties: loadedProperties, loaded, failed } = useAllPropertiesState();
   const allProperties = sortPromotedFirst(loadedProperties);
 
@@ -88,7 +92,7 @@ export default function Home() {
       {/* Buy / Rent / Sell quick-action cards */}
       <section className="w-full bg-white py-14 sm:py-16 px-6 sm:px-10 md:px-12">
         <div className="max-w-[1400px] mx-auto grid grid-cols-1 sm:grid-cols-3 gap-6">
-          {QUICK_ACTIONS.map((action, i) => (
+          {quickActions.map((action, i) => (
             <Reveal key={action.href} delay={i * 100}>
               <Link href={action.href} className="group relative block rounded-3xl overflow-hidden h-72 shadow-sm hover:shadow-xl transition-shadow duration-300">
                 <Image

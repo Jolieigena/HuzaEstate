@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
 import { fetchMySubscription, reconcileCheckout } from "@/lib/postingPlans/api";
 import { PLAN_LABELS, type PlanTier } from "@/lib/postingPlans/types";
+import { IosOwnerGate } from "@/components/OwnerToolsNotice";
 
 type Status = "checking" | "success" | "error";
 
@@ -102,8 +103,10 @@ function SellSuccessContent() {
 
 export default function SellSuccessPage() {
   return (
-    <Suspense fallback={null}>
-      <SellSuccessContent />
-    </Suspense>
+    <IosOwnerGate>
+      <Suspense fallback={null}>
+        <SellSuccessContent />
+      </Suspense>
+    </IosOwnerGate>
   );
 }

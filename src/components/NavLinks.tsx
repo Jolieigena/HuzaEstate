@@ -6,6 +6,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { activeNavKey, type NavKey } from "@/lib/navigation/activeNav";
 import { useLanguage } from "@/lib/i18n/language";
 import { useMenu } from "@/lib/menus/menus";
+import { useIsNativeIosApp } from "@/lib/nativeApp";
 
 export const NAV_LINKS: { key: string; href: string; label: string }[] = [
   { key: "home", href: "/home", label: "Home" },
@@ -22,7 +23,10 @@ export const NAV_LINKS: { key: string; href: string; label: string }[] = [
 
 function Links({ variant, active, onNavigate }: { variant: "desktop" | "mobile"; active: NavKey | null; onNavigate?: () => void }) {
   const { t } = useLanguage();
-  const links = useMenu("main", NAV_LINKS, { custom: (e) => ({ key: e.key, href: e.href ?? "/", label: e.label }) });
+  const allLinks = useMenu("main", NAV_LINKS, { custom: (e) => ({ key: e.key, href: e.href ?? "/", label: e.label }) });
+  // The iOS app has no seller tools, so no "Sell" link there.
+  const iosApp = useIsNativeIosApp();
+  const links = iosApp ? allLinks.filter((link) => link.key !== "sell" && link.href !== "/sell") : allLinks;
   return (
     <>
       {links.map((link) => {

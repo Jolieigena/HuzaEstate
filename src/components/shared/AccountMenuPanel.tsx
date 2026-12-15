@@ -6,6 +6,7 @@ import { useAuth, type AccountRole } from "@/lib/auth-context";
 import { ROLE_LABELS, availableRoles, roleHome } from "@/lib/navigation";
 import { useLanguage } from "@/lib/i18n/language";
 import { OPEN_ADD_ROLE_EVENT, requestableRolesFor } from "@/lib/roleRequests/api";
+import { useIsNativeIosApp } from "@/lib/nativeApp";
 
 const itemClass = "block w-full px-4 py-2 text-left text-sm text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900";
 const groupClass = "mt-1 border-t border-slate-50 pt-1";
@@ -40,10 +41,12 @@ export default function AccountMenuPanel({ onNavigate }: { onNavigate: () => voi
   const canUseStudio = isCustomer || roles.includes("professional");
   // Furniture orders can be placed by anyone who is not running the platform or a supplier business.
   const canOrder = roles.some((role) => role === "customer" || role === "seller_manager" || role === "professional");
-  const otherWorkspaces = roles.filter((role) => role !== activeRole);
+  // The iOS app has no seller tools: no seller dashboard, no "Become a seller" and no switching to the seller role there.
+  const iosApp = useIsNativeIosApp();
+  const otherWorkspaces = roles.filter((role) => role !== activeRole && !(iosApp && role === "seller_manager"));
   const heldRoles: AccountRole[] = account?.roles ?? [];
   const requestable = requestableRolesFor(heldRoles);
-  const canBecomeSeller = !!account && !heldRoles.includes("administrator") && !heldRoles.includes("organization_admin") && !heldRoles.includes("seller_manager");
+  const canBecomeSeller = !iosApp && !!account && !heldRoles.includes("administrator") && !heldRoles.includes("organization_admin") && !heldRoles.includes("seller_manager");
 
   const switchTo = (role: (typeof roles)[number]) => {
     onNavigate();
@@ -58,9 +61,11 @@ export default function AccountMenuPanel({ onNavigate }: { onNavigate: () => voi
         <div className="mt-1 text-[11px] font-semibold uppercase tracking-wide text-slate-400">{t(ROLE_LABELS[activeRole])}</div>
       </div>
 
-      <Link href={roleHome(activeRole)} onClick={onNavigate} className={itemClass}>
-        {t("My Dashboard")}
-      </Link>
+      {!(iosApp && activeRole === "seller_manager") && (
+        <Link href={roleHome(activeRole)} onClick={onNavigate} className={itemClass}>
+          {t("My Dashboard")}
+        </Link>
+      )}
       <Link href="/properties" onClick={onNavigate} className={itemClass}>
         {t("Browse Properties")}
       </Link>
