@@ -2,11 +2,14 @@
 
 import { usePathname, useSearchParams } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
+import { useIsNativeIosApp } from "@/lib/nativeApp";
 import { canAccessPath } from "@/lib/navigation";
 import { SIDEBAR_NAV_ITEMS } from "@/components/SidebarNavItems";
 import BottomNav, { type BottomNavItem } from "./BottomNav";
 
 // The account sections used every day sit on the bar; the rest, and settings, are under More.
+// Not in the iOS app: the payments, invoices, contracts and execution sections.
+const IOS_HIDDEN_SECTIONS = ["payments", "invoices", "contracts", "execution"];
 const ON_THE_BAR = ["saved", "build", "renovate", "payments"];
 const SHORT_LABELS: Record<string, string> = { saved: "Saved", build: "Build", renovate: "Renovate", payments: "Payments" };
 const SETTINGS_ICON =
@@ -18,8 +21,9 @@ export default function AccountBottomNav() {
   const pathname = usePathname();
   const tab = useSearchParams().get("tab");
   const { account } = useAuth();
+  const iosApp = useIsNativeIosApp();
 
-  const sections = SIDEBAR_NAV_ITEMS.filter((item) => canAccessPath(account, item.href));
+  const sections = SIDEBAR_NAV_ITEMS.filter((item) => canAccessPath(account, item.href) && !(iosApp && IOS_HIDDEN_SECTIONS.includes(item.key)));
   const toItem = (item: (typeof SIDEBAR_NAV_ITEMS)[number]): BottomNavItem => ({
     key: item.key,
     label: SHORT_LABELS[item.key] ?? item.label,

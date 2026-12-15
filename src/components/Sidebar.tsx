@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
+import { useIsNativeIosApp } from "@/lib/nativeApp";
 import { canAccessPath } from "@/lib/navigation";
 import { SIDEBAR_NAV_ITEMS } from "./SidebarNavItems";
 import { CUSTOM_LINK_ICON, useMenu } from "@/lib/menus/menus";
@@ -18,6 +19,7 @@ function SidebarLinks({ collapsed }: { collapsed: boolean }) {
   const searchParams = useSearchParams();
   const tab = searchParams.get("tab");
   const { account } = useAuth();
+  const iosApp = useIsNativeIosApp();
   // Only show links this account can actually open — e.g. a plain customer
   // shouldn't see "Professional Workspace" if they hold no professional/
   // contractor role (see src/lib/navigation.ts canAccessPath).
@@ -25,7 +27,7 @@ function SidebarLinks({ collapsed }: { collapsed: boolean }) {
     custom: (e) => ({ key: e.key, label: e.label, href: e.href ?? "/", iconPath: CUSTOM_LINK_ICON, isActive: (path) => path === e.href }),
   });
   // A link the administrator added is shown to everyone signed in.
-  const items = menu.filter((item) => item.key.startsWith("custom-") || canAccessPath(account, item.href));
+  const items = menu.filter((item) => item.key.startsWith("custom-") || (canAccessPath(account, item.href) && !(iosApp && ["payments", "invoices", "contracts", "execution"].includes(item.key))));
 
   return (
     <nav aria-label="Account navigation" className="flex flex-col gap-1 px-2">
